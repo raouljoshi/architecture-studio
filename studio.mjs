@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {execFileSync,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {Repository,digest,pretty} from './src/repository.mjs';
+import {state,compare,approve,publish,context} from './src/application.mjs';
+import {recordEvidence,evidenceAt} from './src/evidence.mjs';
+import {setupFestival} from './src/festival-evidence.mjs';
+import {validate,findings,impact,check,families,relations,layers,statuses} from './src/model.mjs';
+const root=path.dirname(fileURLToPath(import.meta.url));
+const args=process.argv.slice(2);
+function option(flag,fallback){const i=args.indexOf(flag);if(i<0)return fallback;check(args[i+1],'Missing value for '+flag);return args.splice(i,2)[1]}
+const configuredRepo=option('--repo','');
+const repoPath=configuredRepo||path.resolve(root,'../tsi-architecture');
+const productPath=option('--product-repo','');
+const port=Number(option('--port','8771'));
+const version=option('--version',''),tag=option('--baseline',''),focus=option('--object',''),target=option('--target','agent-context');
+const [command='serve',arg,other]=args;
+const execute=promisify(execFile);
+async function authenticate(receipt){
+  check(process.platform==='darwin','Owner authentication requires the macOS studio host.');
+  try{await execute('/usr/bin/swift',[path.join(root,'src/approve.swift'),receipt],{timeout:120000})}
+  catch{throw Error('Owner approval was cancelled or unavailable.')}
+  return os.userInfo().username;
+}
+function demo(large=false){
+  const base=path.join(os.homedir(),'Library','Application Support','Architecture Studio');
+  const dir=large ? path.join(base,'festival-demo') : process.env.STUDIO_DEMO_DIR || path.join(base,'booking-demo');
+  if(!fs.existsSync(path.join(dir,'.git'))){
+    fs.mkdirSync(dir,{recursive:true});
+    execFileSync('git',['init','-q',dir]);
+    fs.copyFileSync(path.join(root,'examples',large?'festival.json':'booking.json'),path.join(dir,'architecture.json'),fs.constants.COPYFILE_EXCL);
+    const repo=new Repository(dir);
+    repo.git(['add','architecture.json']);
+    repo.git(['-c','user.name=Studio Demo','-c','user.email=demo@localhost','commit','-qm','Seed fictional architecture example']);
+  }
+  return new Repository(dir);
+}
+function proposal(repo){
+  const model=repo.read();
+  check(model.objects.some(o=>o.id==='workflow.issue')&&!model.objects.some(o=>o.id==='event.delivery'),'This sample proposal requires the original booking workflow.');
+  model.objects.push({id:'event.delivery',kind:'event',layer:'domain',name:'Delivery requested',definition:'Requests delivery of an issued ticket.',status:'proposed',tags:[],attributes:{}});
+  model.relationships.push({id:'edge.delivery',type:'produces',from:'workflow.issue',to:'event.delivery'});
+  return model;
+}
+function receiptId({current,reasons,...receipt}){return digest(receipt)}
+function serve(){
+  const repos=new Map([['festival',demo(true)],['demo',demo()]]);
+  const projects=[['festival','Festival operations'],['demo','Booking demo']];
+  if(configuredRepo||fs.existsSync(repoPath)){
+    repos.set('project',new Repository(repoPath));
+    projects.push(['project',path.basename(repoPath)]);
+  }
+  check(!productPath||repos.has('project'),'Supply --repo PATH when linking a product checkout.');
+  const products=new Map([['festival',setupFestival(repos.get('festival'),JSON.parse(fs.readFileSync(path.join(root,'examples/festival.json'))))]]);
+  if(productPath)products.set('project',new Repository(productPath));
+  const server=http.createServer(async(req,res)=>{
+    function send(data,type='application/json',code=200){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(type==='application/json'?pretty(data):data)}
+    try{
+      const host='127.0.0.1:'+server.address().port;
+      check(req.headers.host===host,'Use the loopback address.');
+      const url=new URL(req.url,'http://'+host),assets={'/':'index.html','/app.js':'app.js','/guide.js':'guide.js','/projection.js':'projection.js','/style.css':'style.css'};
+      if(req.method==='GET'&&Object.hasOwn(assets,url.pathname)){
+        const file=assets[url.pathname];send(fs.readFileSync(path.join(root,'web',file)),{'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','guide.js':'text/javascript','projection.js':'text/javascript'}[file]);return;
+      }
+      const [,prefix,key,op]=url.pathname.split('/');
+      const repo=repos.get(key);
+      check(prefix==='api'&&repo,'Unknown project.');
+      if(req.method==='GET'){
+        if(op==='evidence'){
+          const ref=url.searchParams.get('architecture');
+          const report=evidenceAt(repo,products.get(key),ref?repo.revision(ref):repo.read(),url.searchParams.get('product'),ref);
+          return send({...report,records:report.records.map(r=>({...r,previewId:receiptId(r)}))});
+        }
+        if(op==='artifact'){
+          const report=evidenceAt(repo,products.get(key),repo.read());
+          const item=report.records.find(r=>receiptId(r)===url.searchParams.get('id'));
+          check(item&&item.product===products.get(key)?.name,'Unknown evidence artifact.');
+          const spec=item.productCommit+':'+item.artifact;
+          check(Number(products.get(key).git(['cat-file','-s',spec]))<=120000,'Artifact exceeds preview limit.');
+          return send({text:products.get(key).git(['show',spec])});
+        }
+        if(op==='state')return send({...state(repo),refs:repo.reviewRefs(),projects});
+        if(op==='digest')return send({digest:digest(repo.read()),branch:repo.branch()});
+        if(op==='diff')return send(compare(repo,url.searchParams.has('from')?url.searchParams.get('from'):repo.versions()[0],url.searchParams.get('to')));
+        if(op==='impact')return send(impact(repo.read(),url.searchParams.get('id')));
+        if(op==='export')return send(context(repo,url.searchParams.get('tag'),url.searchParams.get('id')));
+      }
+      check(req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json','Invalid local request.');
+      let body='';for await(const chunk of req){body+=chunk;check(body.length<2e6,'Model too large.')}
+      const data=JSON.parse(body);
+      check(data.branch===repo.branch(),'Branch changed. Reload first.');
+      if(op==='save')repo.save(data.model,data.digest);
+      else if(op==='proposal'&&key==='demo')repo.save(proposal(repo),data.digest);
+      else if(op==='save-proposal')return send({ref:repo.saveProposal(data.name,data.digest)});
+      else if(op==='approve')await approve(repo,data.digest,data.reviewed,()=>authenticate(repo.name+' '+data.digest.slice(0,12)));
+      else if(op==='publish')publish(repo,data.version,data.digest);
+      else throw Error('Unknown operation.');
+      send({ok:true});
+    }catch(error){send({error:error.message},'application/json',400)}
+  });
+  server.listen(port,'127.0.0.1',()=>console.log('Architecture Studio http://127.0.0.1:'+server.address().port));
+}
+try{
+  if(command==='serve')serve();
+  else{
+    const repo=new Repository(repoPath),model=repo.read();
+    let result;
+    switch(command){
+      case 'index':result=model.objects.map(({id,name,kind,parentId})=>({id,name,kind,parentId}));break;
+      case 'schema':result={families,layers,statuses,relations};break;
+      case 'draft':result={baseDigest:digest(model),model};break;
+      case 'record-evidence':check(productPath,'Supply --product-repo PATH.');result=recordEvidence(repo,new Repository(productPath),JSON.parse(fs.readFileSync(arg)));break;
+      case 'validate':result=findings(validate(model));if(result.some(f=>f.severity==='error'))process.exitCode=1;break;
+      case 'query':result=model.objects.find(o=>o.id===arg);check(result,'Unknown object.');break;
+      case 'impact':result=impact(model,arg);break;
+      case 'diff':result=compare(repo,arg||repo.versions()[0],other);break;
+      case 'apply':{const p=JSON.parse(fs.readFileSync(arg));repo.save(p.model,p.baseDigest);result={digest:digest(repo.read())};break}
+      case 'export':check(target==='agent-context','Supported target: agent-context');result=context(repo,tag||repo.versions()[0],focus);break;
+      case 'publish':result=publish(repo,version,digest(model));break;
+      default:throw Error('Commands: serve, validate, query, impact, diff, apply, export, publish.');
+    }
+    console.log(pretty(result));
+  }
+}catch(error){console.error(error.message);process.exitCode=1}

@@ -1,0 +1,30 @@
+---
+name: architecture-studio
+description: Start a new Architecture Studio model from workflows, map an existing product repository into a sourced architecture draft, or evolve a model through proposals, impact review, implementation evidence and baselines.
+---
+
+Use the studio CLI in the checkout containing this skill. Identify the product source and the destination architecture repository from the user's request. If creating a new project, a separate local Git repository is sufficient. Keep test examples in a demo project.
+
+## Choose a starting point
+
+**Start from scratch.** Take one stated user goal and one workflow. Capture its actor, steps or outcomes, and the most consequential rule. Use the user's words as the definition or source. Identify unresolved assumptions in attributes. Give the workflow a containing capability and link it to the objects it consumes or produces. Save a draft and identify one question the product owner can resolve on the canvas.
+
+**Map an existing repository.** Trace one ordinary user action from an entry point through its implementation and a test. Read the files behind the claims. Use project-relative paths and the inspected Git revision in object attributes. Capture an observed dependency with its direction. Mark inferred intent and uncertain ownership explicitly. Visualize this slice before expanding to another area. A directory can contain several responsibilities.
+
+**Evolve a current project.** Start with a change request, test outcome or implementation discovery. Query the affected IDs and inspect their impact paths. Compare with the pinned baseline and examine the actual product revision. Edit the existing objects, retaining stable IDs. Record the reason for the change. Review the semantic diff and rule findings. In Review, save the working draft as a named proposal for human assessment. After approval and release, use the exported commit and digest to pin implementation work. Import the product test result for the exact revision that ran it. A later revision needs new evidence.
+
+## Small-context CLI workflow
+
+Set STUDIO to the absolute studio checkout and ARCH to the architecture repository. Run commands with Node 22+ and Git. The CLI works independently of the model provider.
+
+1. Run `node "$STUDIO/studio.mjs" --repo "$ARCH" schema` for current kinds, layers and relationship contracts. Use `index` for a compact inventory. For existing objects, start with `query ID` and `impact ID`.
+2. Set `proposal_file=$(mktemp)` and run `node "$STUDIO/studio.mjs" --repo "$ARCH" draft > "$proposal_file"`. Edit that envelope's model, retaining its baseDigest. For a minimal worked model, read examples/booking.json in the studio checkout. Each object needs id, kind, layer, name, definition, status, tags and attributes. An optional parentId adds a subview. Relationships have id, type, from and to.
+3. Run `node "$STUDIO/studio.mjs" --repo "$ARCH" apply "$proposal_file"` then `validate` and `diff`. If apply reports a stale digest, reload the working draft and reconcile the intervening edit. Describe any remaining open questions and rule findings.
+4. Open the model with `node "$STUDIO/studio.mjs" serve --repo "$ARCH"` and select the requested repository. If another studio is running, add `--port 8772` and use the printed URL.
+5. For a published baseline, `export --target agent-context --baseline TAG --object ID` returns the object, its context and revision identifiers. For evidence ingestion, use the documented record-evidence command in the studio README.
+
+## Starter prompts
+
+- “Model a new room-booking project from this workflow. Show the requester, approval policy and confirmation event. Flag unresolved policy decisions.”
+- “Read this existing repository. Trace one checkout workflow from its UI through a test. Create a sourced draft in this separate architecture repo.”
+- “A product test exposed a new cancellation case. Trace the affected decisions, propose a revision against our pinned baseline, and identify which evidence needs to be rerun.”

@@ -1,0 +1,1451 @@
+{
+  "schemaVersion": 1,
+  "name": "Festival operations",
+  "objects": [
+    {
+      "id": "sales.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Ticket sales",
+      "definition": "Coordinate ticket sales across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "sales.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Reserve admission",
+      "definition": "Box office clerk carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Reservation",
+      "definition": "Track the identity and current state of each reservation.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.workflow"
+    },
+    {
+      "id": "sales.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Admission reserved",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.workflow"
+    },
+    {
+      "id": "sales.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Box office clerk",
+      "definition": "The person accountable for ticket sales.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.workflow"
+    },
+    {
+      "id": "sales.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Reservation expiry",
+      "definition": "Release unpaid seats after fifteen minutes.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Ticket sales service",
+      "definition": "Coordinate reserve admission through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Reservation store",
+      "definition": "Define how the application reads and writes a reservation.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Reservation schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Ticket sales ownership",
+      "definition": "Assign accountability to the box office clerk so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "sales.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Ticket sales assistant",
+      "definition": "Prepare suggestions for the box office clerk to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "sales.capability"
+    },
+    {
+      "id": "entry.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Venue entry",
+      "definition": "Coordinate venue entry across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "entry.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Scan ticket",
+      "definition": "Gate attendant carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Admission pass",
+      "definition": "Track the identity and current state of each admission pass.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.workflow"
+    },
+    {
+      "id": "entry.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Entry recorded",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.workflow"
+    },
+    {
+      "id": "entry.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Gate attendant",
+      "definition": "The person accountable for venue entry.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.workflow"
+    },
+    {
+      "id": "entry.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Single entry",
+      "definition": "Admit each pass once per performance.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Venue entry service",
+      "definition": "Coordinate scan ticket through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Admission pass store",
+      "definition": "Define how the application reads and writes a admission pass.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Admission pass schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Venue entry ownership",
+      "definition": "Assign accountability to the gate attendant so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "entry.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Venue entry assistant",
+      "definition": "Prepare suggestions for the gate attendant to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "entry.capability"
+    },
+    {
+      "id": "schedule.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Programme planning",
+      "definition": "Coordinate programme planning across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "schedule.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Schedule performance",
+      "definition": "Programme editor carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Performance slot",
+      "definition": "Track the identity and current state of each performance slot.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.workflow"
+    },
+    {
+      "id": "schedule.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Schedule confirmed",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.workflow"
+    },
+    {
+      "id": "schedule.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Programme editor",
+      "definition": "The person accountable for programme planning.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.workflow"
+    },
+    {
+      "id": "schedule.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Stage capacity",
+      "definition": "Schedule one performance per stage at a time.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Programme planning service",
+      "definition": "Coordinate schedule performance through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Performance slot store",
+      "definition": "Define how the application reads and writes a performance slot.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Performance slot schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Programme planning ownership",
+      "definition": "Assign accountability to the programme editor so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "schedule.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Programme planning assistant",
+      "definition": "Prepare suggestions for the programme editor to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "schedule.capability"
+    },
+    {
+      "id": "refund.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Refund handling",
+      "definition": "Coordinate refund handling across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "refund.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Refund purchase",
+      "definition": "Finance reviewer carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Refund request",
+      "definition": "Track the identity and current state of each refund request.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.workflow"
+    },
+    {
+      "id": "refund.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Refund settled",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.workflow"
+    },
+    {
+      "id": "refund.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Finance reviewer",
+      "definition": "The person accountable for refund handling.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.workflow"
+    },
+    {
+      "id": "refund.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Refund authority",
+      "definition": "A finance reviewer authorises refunds over the local threshold.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Refund handling service",
+      "definition": "Coordinate refund purchase through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Refund request store",
+      "definition": "Define how the application reads and writes a refund request.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Refund request schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Refund handling ownership",
+      "definition": "Assign accountability to the finance reviewer so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "refund.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Refund handling assistant",
+      "definition": "Prepare suggestions for the finance reviewer to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "refund.capability"
+    },
+    {
+      "id": "access.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Access support",
+      "definition": "Coordinate access support across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "access.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Arrange accessible seating",
+      "definition": "Access coordinator carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Access request",
+      "definition": "Track the identity and current state of each access request.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.workflow"
+    },
+    {
+      "id": "access.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Seat assigned",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.workflow"
+    },
+    {
+      "id": "access.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Access coordinator",
+      "definition": "The person accountable for access support.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.workflow"
+    },
+    {
+      "id": "access.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Access privacy",
+      "definition": "Share seating adjustments only with the assigned crew.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Access support service",
+      "definition": "Coordinate arrange accessible seating through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Access request store",
+      "definition": "Define how the application reads and writes a access request.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Access request schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Access support ownership",
+      "definition": "Assign accountability to the access coordinator so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "access.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Access support assistant",
+      "definition": "Prepare suggestions for the access coordinator to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "access.capability"
+    },
+    {
+      "id": "crew.capability",
+      "kind": "capability",
+      "layer": "intent",
+      "name": "Crew allocation",
+      "definition": "Coordinate crew allocation across the festival.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "crew.workflow",
+      "kind": "workflow",
+      "layer": "application",
+      "name": "Assign shift",
+      "definition": "Crew coordinator carries out this workflow and records its outcome.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.record",
+      "kind": "entity",
+      "layer": "domain",
+      "name": "Crew shift",
+      "definition": "Track the identity and current state of each crew shift.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.workflow"
+    },
+    {
+      "id": "crew.event",
+      "kind": "event",
+      "layer": "domain",
+      "name": "Shift assigned",
+      "definition": "Record the outcome and the time it took effect.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.workflow"
+    },
+    {
+      "id": "crew.actor",
+      "kind": "actor",
+      "layer": "domain",
+      "name": "Crew coordinator",
+      "definition": "The person accountable for crew allocation.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.workflow"
+    },
+    {
+      "id": "crew.policy",
+      "kind": "policy",
+      "layer": "intent",
+      "name": "Rest interval",
+      "definition": "Allow the agreed rest interval between shifts.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.service",
+      "kind": "component",
+      "layer": "software",
+      "name": "Crew allocation service",
+      "definition": "Coordinate assign shift through the application boundary.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.port",
+      "kind": "port",
+      "layer": "application",
+      "name": "Crew shift store",
+      "definition": "Define how the application reads and writes a crew shift.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.schema",
+      "kind": "data_specification",
+      "layer": "implementation",
+      "name": "Crew shift schema",
+      "definition": "Describe persisted identifiers, state and revision for this record.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.decision",
+      "kind": "decision",
+      "layer": "intent",
+      "name": "Crew allocation ownership",
+      "definition": "Assign accountability to the crew coordinator so changes have a named reviewer.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "crew.agent",
+      "kind": "agent",
+      "layer": "application",
+      "name": "Crew allocation assistant",
+      "definition": "Prepare suggestions for the crew coordinator to review.",
+      "status": "draft",
+      "tags": [
+        "festival"
+      ],
+      "attributes": {},
+      "parentId": "crew.capability"
+    },
+    {
+      "id": "authority.suggestions",
+      "kind": "authority_constraint",
+      "name": "Suggestion-only authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "entry.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    },
+    {
+      "id": "authority.sales",
+      "kind": "authority_constraint",
+      "name": "Ticket sales authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "sales.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    },
+    {
+      "id": "authority.schedule",
+      "kind": "authority_constraint",
+      "name": "Programme planning authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "schedule.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    },
+    {
+      "id": "authority.refund",
+      "kind": "authority_constraint",
+      "name": "Refund handling authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "refund.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    },
+    {
+      "id": "authority.access",
+      "kind": "authority_constraint",
+      "name": "Access support authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "access.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    },
+    {
+      "id": "authority.crew",
+      "kind": "authority_constraint",
+      "name": "Crew allocation authority",
+      "layer": "intent",
+      "status": "accepted",
+      "definition": "Assistants may propose an action. A person authorises its execution.",
+      "parentId": "crew.capability",
+      "attributes": {},
+      "tags": [
+        "festival"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "link.sales.workflow.realizes.sales.capability",
+      "type": "realizes",
+      "from": "sales.workflow",
+      "to": "sales.capability"
+    },
+    {
+      "id": "link.sales.workflow.consumes.sales.record",
+      "type": "consumes",
+      "from": "sales.workflow",
+      "to": "sales.record"
+    },
+    {
+      "id": "link.sales.workflow.produces.sales.event",
+      "type": "produces",
+      "from": "sales.workflow",
+      "to": "sales.event"
+    },
+    {
+      "id": "link.sales.policy.governs.sales.workflow",
+      "type": "governs",
+      "from": "sales.policy",
+      "to": "sales.workflow"
+    },
+    {
+      "id": "link.sales.policy.constrains.sales.agent",
+      "type": "constrains",
+      "from": "sales.policy",
+      "to": "sales.agent"
+    },
+    {
+      "id": "link.sales.agent.references.sales.record",
+      "type": "references",
+      "from": "sales.agent",
+      "to": "sales.record"
+    },
+    {
+      "id": "link.sales.service.depends_on.sales.port",
+      "type": "depends_on",
+      "from": "sales.service",
+      "to": "sales.port"
+    },
+    {
+      "id": "link.sales.schema.references.sales.record",
+      "type": "references",
+      "from": "sales.schema",
+      "to": "sales.record"
+    },
+    {
+      "id": "link.sales.decision.governs.sales.service",
+      "type": "governs",
+      "from": "sales.decision",
+      "to": "sales.service"
+    },
+    {
+      "id": "link.sales.workflow.references.sales.actor",
+      "type": "references",
+      "from": "sales.workflow",
+      "to": "sales.actor"
+    },
+    {
+      "id": "link.sales.service.references.sales.workflow",
+      "type": "references",
+      "from": "sales.service",
+      "to": "sales.workflow"
+    },
+    {
+      "id": "link.entry.workflow.realizes.entry.capability",
+      "type": "realizes",
+      "from": "entry.workflow",
+      "to": "entry.capability"
+    },
+    {
+      "id": "link.entry.workflow.consumes.entry.record",
+      "type": "consumes",
+      "from": "entry.workflow",
+      "to": "entry.record"
+    },
+    {
+      "id": "link.entry.workflow.produces.entry.event",
+      "type": "produces",
+      "from": "entry.workflow",
+      "to": "entry.event"
+    },
+    {
+      "id": "link.entry.policy.governs.entry.workflow",
+      "type": "governs",
+      "from": "entry.policy",
+      "to": "entry.workflow"
+    },
+    {
+      "id": "link.entry.policy.constrains.entry.agent",
+      "type": "constrains",
+      "from": "entry.policy",
+      "to": "entry.agent"
+    },
+    {
+      "id": "link.entry.agent.references.entry.record",
+      "type": "references",
+      "from": "entry.agent",
+      "to": "entry.record"
+    },
+    {
+      "id": "link.entry.service.depends_on.entry.port",
+      "type": "depends_on",
+      "from": "entry.service",
+      "to": "entry.port"
+    },
+    {
+      "id": "link.entry.schema.references.entry.record",
+      "type": "references",
+      "from": "entry.schema",
+      "to": "entry.record"
+    },
+    {
+      "id": "link.entry.decision.governs.entry.service",
+      "type": "governs",
+      "from": "entry.decision",
+      "to": "entry.service"
+    },
+    {
+      "id": "link.entry.workflow.references.entry.actor",
+      "type": "references",
+      "from": "entry.workflow",
+      "to": "entry.actor"
+    },
+    {
+      "id": "link.entry.service.references.entry.workflow",
+      "type": "references",
+      "from": "entry.service",
+      "to": "entry.workflow"
+    },
+    {
+      "id": "link.schedule.workflow.realizes.schedule.capability",
+      "type": "realizes",
+      "from": "schedule.workflow",
+      "to": "schedule.capability"
+    },
+    {
+      "id": "link.schedule.workflow.consumes.schedule.record",
+      "type": "consumes",
+      "from": "schedule.workflow",
+      "to": "schedule.record"
+    },
+    {
+      "id": "link.schedule.workflow.produces.schedule.event",
+      "type": "produces",
+      "from": "schedule.workflow",
+      "to": "schedule.event"
+    },
+    {
+      "id": "link.schedule.policy.governs.schedule.workflow",
+      "type": "governs",
+      "from": "schedule.policy",
+      "to": "schedule.workflow"
+    },
+    {
+      "id": "link.schedule.policy.constrains.schedule.agent",
+      "type": "constrains",
+      "from": "schedule.policy",
+      "to": "schedule.agent"
+    },
+    {
+      "id": "link.schedule.agent.references.schedule.record",
+      "type": "references",
+      "from": "schedule.agent",
+      "to": "schedule.record"
+    },
+    {
+      "id": "link.schedule.service.depends_on.schedule.port",
+      "type": "depends_on",
+      "from": "schedule.service",
+      "to": "schedule.port"
+    },
+    {
+      "id": "link.schedule.schema.references.schedule.record",
+      "type": "references",
+      "from": "schedule.schema",
+      "to": "schedule.record"
+    },
+    {
+      "id": "link.schedule.decision.governs.schedule.service",
+      "type": "governs",
+      "from": "schedule.decision",
+      "to": "schedule.service"
+    },
+    {
+      "id": "link.schedule.workflow.references.schedule.actor",
+      "type": "references",
+      "from": "schedule.workflow",
+      "to": "schedule.actor"
+    },
+    {
+      "id": "link.schedule.service.references.schedule.workflow",
+      "type": "references",
+      "from": "schedule.service",
+      "to": "schedule.workflow"
+    },
+    {
+      "id": "link.refund.workflow.realizes.refund.capability",
+      "type": "realizes",
+      "from": "refund.workflow",
+      "to": "refund.capability"
+    },
+    {
+      "id": "link.refund.workflow.consumes.refund.record",
+      "type": "consumes",
+      "from": "refund.workflow",
+      "to": "refund.record"
+    },
+    {
+      "id": "link.refund.workflow.produces.refund.event",
+      "type": "produces",
+      "from": "refund.workflow",
+      "to": "refund.event"
+    },
+    {
+      "id": "link.refund.policy.governs.refund.workflow",
+      "type": "governs",
+      "from": "refund.policy",
+      "to": "refund.workflow"
+    },
+    {
+      "id": "link.refund.policy.constrains.refund.agent",
+      "type": "constrains",
+      "from": "refund.policy",
+      "to": "refund.agent"
+    },
+    {
+      "id": "link.refund.agent.references.refund.record",
+      "type": "references",
+      "from": "refund.agent",
+      "to": "refund.record"
+    },
+    {
+      "id": "link.refund.service.depends_on.refund.port",
+      "type": "depends_on",
+      "from": "refund.service",
+      "to": "refund.port"
+    },
+    {
+      "id": "link.refund.schema.references.refund.record",
+      "type": "references",
+      "from": "refund.schema",
+      "to": "refund.record"
+    },
+    {
+      "id": "link.refund.decision.governs.refund.service",
+      "type": "governs",
+      "from": "refund.decision",
+      "to": "refund.service"
+    },
+    {
+      "id": "link.refund.workflow.references.refund.actor",
+      "type": "references",
+      "from": "refund.workflow",
+      "to": "refund.actor"
+    },
+    {
+      "id": "link.refund.service.references.refund.workflow",
+      "type": "references",
+      "from": "refund.service",
+      "to": "refund.workflow"
+    },
+    {
+      "id": "link.access.workflow.realizes.access.capability",
+      "type": "realizes",
+      "from": "access.workflow",
+      "to": "access.capability"
+    },
+    {
+      "id": "link.access.workflow.consumes.access.record",
+      "type": "consumes",
+      "from": "access.workflow",
+      "to": "access.record"
+    },
+    {
+      "id": "link.access.workflow.produces.access.event",
+      "type": "produces",
+      "from": "access.workflow",
+      "to": "access.event"
+    },
+    {
+      "id": "link.access.policy.governs.access.workflow",
+      "type": "governs",
+      "from": "access.policy",
+      "to": "access.workflow"
+    },
+    {
+      "id": "link.access.policy.constrains.access.agent",
+      "type": "constrains",
+      "from": "access.policy",
+      "to": "access.agent"
+    },
+    {
+      "id": "link.access.agent.references.access.record",
+      "type": "references",
+      "from": "access.agent",
+      "to": "access.record"
+    },
+    {
+      "id": "link.access.service.depends_on.access.port",
+      "type": "depends_on",
+      "from": "access.service",
+      "to": "access.port"
+    },
+    {
+      "id": "link.access.schema.references.access.record",
+      "type": "references",
+      "from": "access.schema",
+      "to": "access.record"
+    },
+    {
+      "id": "link.access.decision.governs.access.service",
+      "type": "governs",
+      "from": "access.decision",
+      "to": "access.service"
+    },
+    {
+      "id": "link.access.workflow.references.access.actor",
+      "type": "references",
+      "from": "access.workflow",
+      "to": "access.actor"
+    },
+    {
+      "id": "link.access.service.references.access.workflow",
+      "type": "references",
+      "from": "access.service",
+      "to": "access.workflow"
+    },
+    {
+      "id": "link.crew.workflow.realizes.crew.capability",
+      "type": "realizes",
+      "from": "crew.workflow",
+      "to": "crew.capability"
+    },
+    {
+      "id": "link.crew.workflow.consumes.crew.record",
+      "type": "consumes",
+      "from": "crew.workflow",
+      "to": "crew.record"
+    },
+    {
+      "id": "link.crew.workflow.produces.crew.event",
+      "type": "produces",
+      "from": "crew.workflow",
+      "to": "crew.event"
+    },
+    {
+      "id": "link.crew.policy.governs.crew.workflow",
+      "type": "governs",
+      "from": "crew.policy",
+      "to": "crew.workflow"
+    },
+    {
+      "id": "link.crew.policy.constrains.crew.agent",
+      "type": "constrains",
+      "from": "crew.policy",
+      "to": "crew.agent"
+    },
+    {
+      "id": "link.crew.agent.references.crew.record",
+      "type": "references",
+      "from": "crew.agent",
+      "to": "crew.record"
+    },
+    {
+      "id": "link.crew.service.depends_on.crew.port",
+      "type": "depends_on",
+      "from": "crew.service",
+      "to": "crew.port"
+    },
+    {
+      "id": "link.crew.schema.references.crew.record",
+      "type": "references",
+      "from": "crew.schema",
+      "to": "crew.record"
+    },
+    {
+      "id": "link.crew.decision.governs.crew.service",
+      "type": "governs",
+      "from": "crew.decision",
+      "to": "crew.service"
+    },
+    {
+      "id": "link.crew.workflow.references.crew.actor",
+      "type": "references",
+      "from": "crew.workflow",
+      "to": "crew.actor"
+    },
+    {
+      "id": "link.crew.service.references.crew.workflow",
+      "type": "references",
+      "from": "crew.service",
+      "to": "crew.workflow"
+    },
+    {
+      "id": "link.sales.capability.depends_on.schedule.capability",
+      "type": "depends_on",
+      "from": "sales.capability",
+      "to": "schedule.capability"
+    },
+    {
+      "id": "link.sales.workflow.consumes.schedule.event",
+      "type": "consumes",
+      "from": "sales.workflow",
+      "to": "schedule.event"
+    },
+    {
+      "id": "link.entry.capability.depends_on.sales.capability",
+      "type": "depends_on",
+      "from": "entry.capability",
+      "to": "sales.capability"
+    },
+    {
+      "id": "link.entry.workflow.consumes.sales.event",
+      "type": "consumes",
+      "from": "entry.workflow",
+      "to": "sales.event"
+    },
+    {
+      "id": "link.refund.capability.depends_on.sales.capability",
+      "type": "depends_on",
+      "from": "refund.capability",
+      "to": "sales.capability"
+    },
+    {
+      "id": "link.refund.workflow.consumes.sales.event",
+      "type": "consumes",
+      "from": "refund.workflow",
+      "to": "sales.event"
+    },
+    {
+      "id": "link.access.capability.depends_on.schedule.capability",
+      "type": "depends_on",
+      "from": "access.capability",
+      "to": "schedule.capability"
+    },
+    {
+      "id": "link.access.workflow.consumes.schedule.event",
+      "type": "consumes",
+      "from": "access.workflow",
+      "to": "schedule.event"
+    },
+    {
+      "id": "link.entry.capability.depends_on.access.capability",
+      "type": "depends_on",
+      "from": "entry.capability",
+      "to": "access.capability"
+    },
+    {
+      "id": "link.entry.workflow.consumes.access.event",
+      "type": "consumes",
+      "from": "entry.workflow",
+      "to": "access.event"
+    },
+    {
+      "id": "link.crew.capability.depends_on.schedule.capability",
+      "type": "depends_on",
+      "from": "crew.capability",
+      "to": "schedule.capability"
+    },
+    {
+      "id": "link.crew.workflow.consumes.schedule.event",
+      "type": "consumes",
+      "from": "crew.workflow",
+      "to": "schedule.event"
+    },
+    {
+      "id": "authority.sales.agent",
+      "type": "constrains",
+      "from": "authority.sales",
+      "to": "sales.agent"
+    },
+    {
+      "id": "authority.schedule.agent",
+      "type": "constrains",
+      "from": "authority.schedule",
+      "to": "schedule.agent"
+    },
+    {
+      "id": "authority.refund.agent",
+      "type": "constrains",
+      "from": "authority.refund",
+      "to": "refund.agent"
+    },
+    {
+      "id": "authority.access.agent",
+      "type": "constrains",
+      "from": "authority.access",
+      "to": "access.agent"
+    },
+    {
+      "id": "authority.crew.agent",
+      "type": "constrains",
+      "from": "authority.crew",
+      "to": "crew.agent"
+    }
+  ],
+  "profiles": [
+    "clean-architecture"
+  ],
+  "rules": [
+    {
+      "id": "rule.agent.authority",
+      "nodeId": "authority.suggestions",
+      "severity": "error",
+      "check": "required-relationship",
+      "subjectKind": "agent",
+      "direction": "incoming",
+      "relationship": "constrains",
+      "peerKind": "authority_constraint"
+    }
+  ]
+}

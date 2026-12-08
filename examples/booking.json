@@ -1,0 +1,5 @@
+{"schemaVersion":1,"name":"Booking demo","profiles":["clean-architecture"],"rules":[],"objects":[
+{"id":"policy.approval","kind":"policy","layer":"intent","name":"Approval rule","definition":"A booking must be approved before a ticket can be issued.","status":"accepted","tags":[],"attributes":{}},
+{"id":"workflow.issue","kind":"workflow","layer":"application","name":"Issue ticket","definition":"Issue a ticket for an approved booking.","status":"draft","tags":[],"attributes":{}},
+{"id":"event.issued","kind":"event","layer":"domain","name":"Ticket issued","definition":"Records that a ticket was issued for a booking.","status":"draft","tags":[],"attributes":{}}
+],"relationships":[{"id":"edge.govern","type":"governs","from":"policy.approval","to":"workflow.issue"},{"id":"edge.issue","type":"produces","from":"workflow.issue","to":"event.issued"}]}

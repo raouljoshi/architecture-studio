@@ -1,0 +1,1 @@
+{"name":"architecture-studio","private":true,"type":"module","scripts":{"start":"node studio.mjs serve","test":"node --test test/*.test.mjs"},"bin":{"arch":"./studio.mjs"}}
