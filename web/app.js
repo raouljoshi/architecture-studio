@@ -148,8 +148,8 @@ async function evidencePanel(panel,subject,architecture=''){
   if(!panel.isConnected)return;
   const attached=new Set([subject,...state.model.rules.filter(r=>r.nodeId===subject).map(r=>r.id)]);
   const records=data.records.filter(r=>!subject||attached.has(r.subject));
-  if(!records.length){if(!subject)panel.append(el('p','No product evidence recorded.','muted'));return}
-  panel.append(el('h3','Product evidence'));
+  if(!records.length){if(!subject)panel.append(el('p','No product evidence recorded.','muted'));return []}
+  if(!panel.querySelector('h2'))panel.append(el('h3','Product evidence'));
   if(!subject){
     const choices=data.available.map(hash=>[hash,hash.slice(0,10)+(hash===data.head?' · current HEAD':' · recorded revision')]);
     if(choices.length){
@@ -170,6 +170,7 @@ async function evidencePanel(panel,subject,architecture=''){
     }));
     panel.append(entry);
   }
+  return records;
 }
 function inspectorFrame(){
   const pane=el('article','','inspector');
@@ -598,9 +599,11 @@ function draftActions(s,d){
     s.append(el('p','The working copy has changed since this decision began. Reconcile those changes before applying the draft.'),button('Review working copy',()=>openWorkingCopy()));
   }
 }
+let workingSection='Changes';
 async function workingReview(s){
   const head=state.versions[0];
-  s.append(el('h1','Review changes'));
+  s.classList.add('working-review');
+  s.append(el('h1','Working copy'));
   const refs=[...(comparison?.from && !state.refs.includes(comparison.from)?[[comparison.from,'Pinned decision baseline']]:[]),...state.refs.map(ref=>[ref,ref.replace(/^refs\/(heads|tags|remotes)\//,'')])];
   const defaultFrom=head?'refs/tags/'+head:'';
   const from=comparison?.from??defaultFrom,to=comparison?.to??'';
@@ -619,7 +622,10 @@ async function workingReview(s){
       dialog.close();await refresh('Proposal saved as a local branch.');
     },'Save proposal');
   }));
-  s.append(controls);
+  const settings=el('details','','comparison-settings');
+  const label=ref=>refs.find(([id])=>id===ref)?.[1]||ref;
+  settings.append(el('summary',(from?label(from):'Empty baseline')+' → '+(to?label(to):'Working copy')+' · Comparison settings'),controls);
+  s.append(settings);
   return revisionContent(s,from,to);
 }
 async function revisionContent(s,from,to,inDecision=false){
@@ -627,27 +633,74 @@ async function revisionContent(s,from,to,inDecision=false){
   if(!s.isConnected)return;
   const target=revision.commit||'';
   if(target)$('#draft').textContent='Saved revision';
-  if(!to){
-    const approval=el('section','','release-readiness');approvalPanel(approval,revision);s.append(approval);
-  }
-  s.append(el('h3','Validation'));
-  if(to)s.append(el('p','Saved revision '+target.slice(0,10),'muted'));
-  if(revision.findings.length)showFindings(s,revision.findings,to?revision.names:null);
-  else s.append(el('p','No architecture validation findings.'));
-  if(!to)rules(s);
-  const evidence=el('section');s.append(evidence);
-  await evidencePanel(evidence,null,target);
-  if(!s.isConnected)return;
-  if(project==='demo'&&!object('event.delivery')&&!to)s.append(button('Load sample proposal',async()=>{await request('proposal',{});await refresh('Sample proposal applied.')}));
   const changes=await request('diff?'+new URLSearchParams({from,to:target}));
   if(!s.isConnected)return;
+  const checks=el('section'),evidence=el('section'),inventory=el('section');
+  let evidenceTab;
+  if(inDecision)s.append(checks,evidence,inventory);
+  else{
+    const counts=new Map();
+    for(const change of changes)counts.set(change.section,(counts.get(change.section)||0)+1);
+    const errors=revision.findings.filter(f=>f.severity==='error').length;
+    const nav=el('div','','review-tabs working-sections');
+    nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Review material');
+    const material=el('div','','review-material');
+    const panels=[['Changes',inventory],['Validation',checks],['Product evidence',evidence]];
+    function selectSection(name){
+      workingSection=name;
+      panels.forEach(([key,panel],i)=>{
+        panel.hidden=key!==name;
+        if(key===name)nav.children[i].setAttribute('aria-current','page');
+        else nav.children[i].removeAttribute('aria-current');
+      });
+    }
+    for(const [name,panel] of panels){
+      nav.append(button(name+(name==='Changes'?' · '+changes.length:name==='Validation'&&errors?' · '+errors+' errors':''),()=>selectSection(name)));
+      material.append(panel);
+    }
+    evidenceTab=nav.lastChild;
+    s.append(nav,material);
+    const scopeNote=!from?'The empty baseline shows the full architecture inventory.':'These entries changed relative to the selected baseline.';
+    inventory.append(el('h2',from?'Architecture changes':'Architecture inventory'),el('p',scopeNote,'muted'));
+    if(counts.size>1){
+      const label=el('label','Show changes');
+      const filter=optionSelect([['','All entries · '+changes.length],...[...counts].map(([key,n])=>[key,title(key)+' · '+n])],'');
+      filter.onchange=()=>inventory.querySelectorAll('.change').forEach(item=>{item.hidden=Boolean(filter.value)&&item.dataset.section!==filter.value});
+      label.append(filter);inventory.append(label);
+    }
+    checks.append(el('h2','Architecture validation'),el('p','Studio checks the selected model against its structural and constitutional rules. Errors block approval.','muted'));
+    evidence.append(el('h2','Product evidence'),el('p','Compare recorded product checks with the architecture and product revisions they cover. Historical results remain available for your judgement.','muted'));
+    selectSection(workingSection);
+    if(!to){
+      const approval=el('section','','release-readiness working-approval');
+      approvalPanel(approval,revision);
+      if(errors)approval.append(button('Inspect validation errors',()=>selectSection('Validation')));
+      s.insertBefore(approval,nav);
+    }
+  }
+  if(inDecision)checks.append(el('h3','Validation'));
+  if(to)checks.append(el('p','Saved revision '+target.slice(0,10),'muted'));
+  if(revision.findings.length)showFindings(checks,revision.findings,to?revision.names:null);
+  else checks.append(el('p','No architecture validation findings.'));
+  if(!to)rules(checks);
+  const receipts=await evidencePanel(evidence,null,target);
+  if(evidenceTab&&receipts){
+    const historical=receipts.filter(record=>!record.current).length;
+    evidenceTab.textContent='Product evidence · '+(historical?historical+' historical':receipts.length);
+  }
+  if(!s.isConnected)return;
+  if(project==='demo'&&!object('event.delivery')&&!to)inventory.append(button('Load sample proposal',async()=>{await request('proposal',{});await refresh('Sample proposal applied.')}));
   const diffList=el('div','','review-changes');
   const setExpanded=value=>diffList.querySelectorAll('details').forEach(section=>{section.open=value});
   const diffHeader=row(el('h3',changes.length+(!from?' initial inventory changes':' changes')));
   if(changes.length)diffHeader.append(button('Expand all',()=>setExpanded(true)),button('Collapse all',()=>setExpanded(false)));
-  diffHeader.classList.add('diff-heading');s.append(diffHeader,diffList);
+  diffHeader.classList.add('diff-heading');
+  if(!inDecision)diffHeader.firstChild.remove();
+  inventory.append(diffHeader,diffList);
+  if(!changes.length)inventory.append(el('p','The selected revisions have identical architecture content.'));
   for(const change of changes){
     const d=el('details','','change'),entry=change.after??change.before;
+    d.dataset.section=change.section;
     d.append(el('summary',title(change.action)+' · '+(entry?.name||change.id)));
     const fields=new Set([...Object.keys(change.before||{}),...Object.keys(change.after||{})]);
     if(change.before&&change.after&&typeof entry==='object'&&!Array.isArray(entry)){
@@ -666,12 +719,12 @@ function approvalPanel(s,revision){
   },'primary');
   const blocked=revision.findings.filter(f=>f.severity==='error').length;
   approve.disabled=Boolean(state.approval)||!state.model.objects.length||Boolean(blocked);
-  s.prepend(el('h2','Approval'));
+  s.prepend(el('h2',state.approval?'Approved for publication':blocked?'Approval blocked':'Approval'));
   if(state.approval){
-    s.append(el('p','This revision is approved and ready to publish.'),button('Continue to Publish',()=>{mode='Publish';return render()},'primary'));
+    s.append(el('p','Approval applies to this exact working revision.'),button('Continue to Publish',()=>{mode='Publish';return render()},'primary'));
   }else{
     if(human){approve.disabled=true;confirmCheck.onchange=()=>{approve.disabled=!confirmCheck.checked||Boolean(blocked)}}
-    s.append(el('p',blocked?'Resolve '+blocked+' validation '+(blocked===1?'error':'errors')+' before approval.':state.model.objects.length?'Approve this working revision to enable publication.':'Create an architecture object before approval.'),approve);
+    s.append(el('p',blocked?'Resolve '+blocked+' validation '+(blocked===1?'error':'errors')+' before approval.':state.model.objects.length?'Review the changes, model checks and product evidence before approving this revision for publication.':'Create an architecture object before approval.'),approve);
   }
 }
 function publication(){

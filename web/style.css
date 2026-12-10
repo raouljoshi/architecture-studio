@@ -102,3 +102,18 @@ dialog:has(.object-editor){width:min(720px,94vw)}.object-editor{grid-template-co
 #dialog > textarea {width:100%;min-height:145px;margin-block:8px 16px}
 .inspector .inspector-body > h2 {margin:4px 0}
 .inspector .inspector-body > :empty {display:none}
+.working-review {max-width:1160px;width:100%}
+.working-review > h1 {margin:0 0 6px}
+.comparison-settings {margin-bottom:20px}
+.comparison-settings summary {color:#465577;font-size:13px;width:fit-content}
+.comparison-settings .comparison {margin:12px 0}
+.working-approval {background:#f6f8fc;border:1px solid var(--line);border-radius:8px;padding:14px 18px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 16px}
+.working-approval h2,.working-approval p {margin:0;grid-column:1}
+.working-approval button {grid-column:2;grid-row:1 / span 2}
+.working-approval button + button {grid-row:auto}
+.working-approval .check {grid-column:1;grid-row:3}
+.review-material > section > h2 {margin:0;font-size:19px}
+.review-material > section > .muted {margin:6px 0 18px;line-height:1.55}
+.review-material .diff-heading {margin:10px 0}
+.review-material select {width:min(100%,480px)}
+@media(max-width:700px){.working-approval {display:flex;flex-direction:column;align-items:flex-start;gap:8px}.working-sections{gap:0}}
