@@ -1,0 +1,29 @@
+{
+  "view": "[\"Overview\",null]",
+  "positions": {
+    "refund.capability": {
+      "x": 40,
+      "y": 45
+    },
+    "entry.capability": {
+      "x": 40,
+      "y": 225
+    },
+    "sales.capability": {
+      "x": 380,
+      "y": 45
+    },
+    "access.capability": {
+      "x": 380,
+      "y": 225
+    },
+    "crew.capability": {
+      "x": 380,
+      "y": 405
+    },
+    "schedule.capability": {
+      "x": 735,
+      "y": 225
+    }
+  }
+}

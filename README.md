@@ -1,6 +1,6 @@
 # Architecture Studio
 
-Run `npm start` with Node 22+ and Git, then open http://127.0.0.1:8771. The repository picker opens the festival and booking demos. It also offers a sibling tsi-architecture Git checkout when one exists. Use `node studio.mjs serve --repo /path/to/another/git/repo` to work on another project. Opening an empty checkout reads an empty model in memory. The first object save creates architecture.json.
+Run `npm start` with Node 22+ and Git, then open http://127.0.0.1:8771. The repository picker opens the festival and booking demos. Choose Create new project to copy a setup prompt for your local assistant. Use `node studio.mjs serve --repo /path/to/another/git/repo` to work on another project. Opening an empty checkout reads an empty model in memory. The first object save creates architecture.json.
 
 Select an object on the canvas to inspect or edit it. Use its inspector to connect objects or inspect downstream impact. The demo's Review screen can apply a sample proposal. The initial comparison is against an empty baseline. Subsequent comparisons use the highest published version. External edits trigger a reload notice.
 
@@ -40,7 +40,7 @@ An optional parentId records one containing object. Removing a parent promotes i
 
 ## Proposals and branch comparison
 
-In Review, **Name current proposal** captures the working model on a new local proposals/ branch. The current checkout and its other files are preserved. Agents can continue work on the proposal through standard Git. The comparison selectors support local branches, remote-tracking branches, release tags, an empty starting baseline and the working draft. Saved comparisons are read-only. Approval and publication operate on the working model.
+In Review, **Save working copy as proposal** captures the working model on a new local proposals/ branch. The current checkout and its other files are preserved. Agents can continue work on the proposal through standard Git. The comparison selectors support local branches, remote-tracking branches, release tags, an empty starting baseline and the working draft. Saved comparisons are read-only. Approval and publication operate on the working model.
 
 ## Start with an agent
 
@@ -73,3 +73,9 @@ The receipt input contains these fields:
 A subject may identify an object or project rule at the recorded revision. The artifact is a file at the tested product commit. Use a committed report where available. Imported results are assertions from the producer. Commit the content-addressed evidence/ files to share them. Their contents are independent of architecture approval. Review shows reported outcomes and whether they match the selected product commit and architectural model digest. An object inspector shows its own evidence and evidence for rules it governs. Reopen Review or reload to read updated product HEAD.
 
 Festival operations includes an isolated fictional Git product with two revisions. Its duplicate-admission test ran on the first revision. The second introduces supervised re-entry. In Review, compare the recorded revision with current HEAD to see the same receipt change freshness. Its architecture reference is a demo checkpoint.
+
+## Compare designs
+
+In Review, select a decision in the sidebar. **Overview**, **Designs**, **Feedback** and **Draft** share the same workspace. Use **New decision** to start a brief, **Save trade-offs** during peer review, or **Archive decision** to move a decision out of the active list. Archived decisions can be restored. The Draft view compares the named proposal against the pinned architecture baseline and evaluates validation and evidence for the selected revision.
+
+An external lead creates one brief, collects independent submissions, obtains your permission for peer review, records your trade-offs, and submits a synthesis for final feedback. A named draft preserves the working checkout. Adoption, approval and publication remain separate. Use the [authoring skill](.agents/skills/architecture-studio/SKILL.md#compare-designs-with-an-external-lead) for CLI inputs, handoff and isolation. The Studio requires no provider account to inspect decisions. Local decision refs belong to the selected architecture repository and branch.

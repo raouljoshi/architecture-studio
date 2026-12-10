@@ -1,0 +1,68 @@
+{
+  "title": "How should supervised re-entry work during a gate outage?",
+  "brief": "Keep queues moving and prevent duplicate admission during disconnected operation. The human supervisor holds authority. Single entry, Scan ticket and the Venue entry assistant are in scope. The existing duplicate-admission test passed on an older product revision. No outage trade-off has been chosen.",
+  "scenarios": [
+    "A guest returns while offline",
+    "One ticket at two disconnected gates",
+    "The connection returns"
+  ],
+  "participants": [
+    "codex-a",
+    "codex-b",
+    "ollama-llama32"
+  ],
+  "submissions": [
+    {
+      "author": "codex-a",
+      "name": "One offline re-entry gate",
+      "affected": [
+        "entry.policy",
+        "entry.agent"
+      ],
+      "rationale": "The supervisor may open one staffed re-entry gate. The Venue entry assistant directs returning guests there, and other disconnected gates decline re-entry. Staff use one local ledger to record each departure and consume its return permission before admitting the guest. The standard Scan ticket workflow keeps enforcing Single entry for first admissions.",
+      "assumption": "The designated gate has a durable ledger and a verified record of the guest\u2019s prior admission. The supervisor accepts longer walks, a single queue, and delays for guests whose departure cannot be verified. First admissions also require a duplicate-safe check.",
+      "test": "Repeat the duplicate admission test on the current revision. Disconnect two gates, present the same ticket concurrently, restart the designated gate, and replay its ledger twice after reconnecting. Verify exactly one return and no duplicate records.",
+      "outcomes": [
+        "Staff consume the recorded departure and admit once. Without that record, the guest waits.",
+        "Only the designated gate can grant re-entry. The other redirects the guest.",
+        "Upload each ledger event once by ID. The supervisor reviews any conflicts before reopening other re-entry gates."
+      ]
+    },
+    {
+      "author": "codex-b",
+      "name": "One supervised return gate",
+      "affected": [
+        "entry.policy",
+        "entry.agent"
+      ],
+      "rationale": "During the outage, suspend independent ticket acceptance at every gate. Route returning guests to one supervisor with a shared paper ledger. Other staff can check documents in line, but only the supervisor can authorize entry. Guests lose gate choice, and a single authorization point limits throughput.",
+      "assumption": "The supervisor has the last verified admission list and a record of supervised exits. Each recorded exit permits one return. Missing or uncertain records require waiting. This is a proposed exception to entry.policy and needs supervisor approval before use.",
+      "test": "On the current revision, disconnect two gates and present the same ticket at both. Verify that neither Scan ticket nor Venue entry assistant can grant independent admission, the supervisor can consume the exit record only once, and replaying the ledger after reconnect creates no second return. The older passing test does not establish this.",
+      "outcomes": [
+        "The supervisor checks admission and exit records, marks the exit used before admitting, and holds uncertain cases.",
+        "Both direct the holder to the return gate. Only the first eligible presentation can use the recorded exit.",
+        "Keep the return gate in control until its ledger is reconciled. The supervisor resolves conflicts before normal scanning resumes."
+      ]
+    },
+    {
+      "name": "Smart Gate Re-entry System",
+      "rationale": "To maintain efficient supervised re-entry during gate outages while preventing duplicate admissions.",
+      "assumption": "Existing single entry policy and ticket scanning infrastructure will be utilized.",
+      "test": "The system will pass the duplicate admission test on the latest product revision.",
+      "outcomes": [
+        "Guest returns offline due to server overload during peak hours.",
+        "Same ticket is accepted at two disconnected gates causing duplicate admissions.",
+        "Guest reconnects successfully after being directed to an available gate."
+      ],
+      "losses": [
+        "Potential revenue loss due to duplicate admissions",
+        "Guest frustration and perceived security breach",
+        "Increased wait times for guests"
+      ],
+      "author": "ollama-llama32",
+      "affected": [
+        "entry.policy"
+      ]
+    }
+  ]
+}

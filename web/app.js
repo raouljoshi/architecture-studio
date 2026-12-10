@@ -1,4 +1,4 @@
-import {connections} from './projection.js';
+import {connections,geometry} from './projection.js';
 import {guide} from './guide.js';
 const $ = selector => document.querySelector(selector);
 const main=$('main'),dialog=$('#dialog');
@@ -9,6 +9,13 @@ const title=s=>word(s).replace(/^./,c=>c.toUpperCase());
 const clone=()=>structuredClone(state.model);
 function el(tag,text='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 function onError(error){$('#notice').textContent=error.message}
+let toastTimer;
+function notify(message){
+  const toast=$('#toast');
+  clearTimeout(toastTimer);
+  toast.textContent=message;
+  if(message)toastTimer=setTimeout(()=>{toast.textContent=''},4000);
+}
 function button(text,action,cls=''){const b=el('button',text,cls);b.type='button';b.onclick=()=>Promise.resolve().then(action).catch(onError);return b}
 function row(...nodes){const r=el('div','','row');r.append(...nodes);return r}
 function optionSelect(items,value){
@@ -20,8 +27,8 @@ async function request(op,data){
 }
 async function refresh(message=''){
   const gen=++generation,loaded=await request('state');if(gen!==generation)return;
-  state=loaded;stale=false;$('#notice').textContent=message;
-  const picker=$('#projects');picker.replaceChildren(...state.projects.map(([id,label])=>new Option(label,id)));picker.value=project;
+  state=loaded;stale=false;$('#notice').textContent='';notify(message);
+  const picker=$('#projects');picker.replaceChildren(...state.projects.map(([id,label])=>new Option(label,id)),new Option('Create new project…','new-project'));picker.value=project;
   $('#branch').textContent=state.branch;$('#draft').textContent=state.approval?'Approved revision':'Working draft';
   if(!state.model.objects.some(o=>o.id===selected))selected=null;
   if(scope&&!object(scope))scope=null;
@@ -127,10 +134,10 @@ function inspectSubject(id){
   const governing=state.model.rules.find(rule=>rule.id===id)?.nodeId;
   mode='Canvas';pick(governing||id);
 }
-function showFindings(panel,issues){
+function showFindings(panel,issues,names=null){
   for(const finding of issues){
     const line=el('div','','finding');
-    line.append(el('strong',title(finding.severity)),button(object(finding.object)?.name||finding.object,()=>inspectSubject(finding.object)),
+    line.append(el('strong',title(finding.severity)),names?el('span',names[finding.object]||finding.object):button(object(finding.object)?.name||finding.object,()=>inspectSubject(finding.object)),
       el('p',finding.message),el('small',finding.rule));
     panel.append(line);
   }
@@ -156,7 +163,7 @@ async function evidencePanel(panel,subject,architecture=''){
     entry.append(el('strong',r.checkName),el('p',title(r.result)+' at '+r.productCommit.slice(0,10)+' · '+(r.current?'Matches selected revisions':r.reasons.join(' · '))));
     if(subject && data.target)entry.append(el('small','Compared with product '+data.target.slice(0,10)));
     entry.append(el('p',r.product+' · '+r.baseline+' @ '+r.architectureCommit.slice(0,10),'muted'));
-    if(!subject && (object(r.subject)||state.model.rules.some(rule=>rule.id===r.subject)))entry.append(button(object(r.subject)?.name||r.subject,()=>inspectSubject(r.subject)));
+    if(!architecture && !subject && (object(r.subject)||state.model.rules.some(rule=>rule.id===r.subject)))entry.append(button(object(r.subject)?.name||r.subject,()=>inspectSubject(r.subject)));
     if(!r.reasons.includes('Product unlinked'))entry.append(button(r.artifact,async()=>{
       const result=await request('artifact?id='+r.previewId);
       dialog.replaceChildren(el('h2',r.artifact),el('pre',result.text),button('Close',()=>dialog.close()));dialog.showModal();
@@ -164,7 +171,7 @@ async function evidencePanel(panel,subject,architecture=''){
     panel.append(entry);
   }
 }
-function inspector(o){
+function inspectorFrame(){
   const pane=el('article','','inspector');
   const handle=el('div','','resize-handle');handle.tabIndex=0;
   handle.setAttribute('role','separator');handle.setAttribute('aria-label','Inspector width');handle.setAttribute('aria-orientation','vertical');
@@ -180,6 +187,10 @@ function inspector(o){
   if(innerWidth>850)resize(Number(localStorage.getItem('studio.inspectorWidth'))||360);
   pane.append(handle);
   const body=el('div','','inspector-body');pane.append(body);
+  return {pane,body};
+}
+function inspector(o){
+  const {pane,body}=inspectorFrame();
   const top=row(el('span',title(o.kind),'chip'),button('Close',()=>{selected=null;render()}));top.classList.add('paneltop');
   body.append(top,el('h2',o.name),el('p',o.definition),button('Edit object',()=>editObject(o)));
   function section(name){const box=el('section');box.append(el('h3',name));body.append(box);return box}
@@ -235,25 +246,19 @@ function graph(view,objects,edges){
   const drawing=el('div','','drawing'),paper=svg('svg',{'aria-hidden':'true'});
   const defs=svg('defs',{}),marker=svg('marker',{id:'arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'});
   marker.append(svg('path',{d:'M0 0 L10 5 L0 10 z',fill:'#8897ad'}));defs.append(marker);paper.append(defs);drawing.append(paper);
-  const columns=new Map(),placed=new Map();
-  // Put sources ahead of consumers. Cyclic and disconnected objects still get a slot.
-  function visit(o,level){if(columns.has(o.id))return;columns.set(o.id,Math.min(level,4));for(const edge of edges.filter(e=>e.from===o.id))visit(object(edge.to),level+1)}
-  objects.filter(o=>!edges.some(e=>e.to===o.id)).forEach(o=>visit(o,0));objects.forEach(o=>visit(o,0));
-  const counts=new Map(),total=Math.max(...columns.values())+1;
-  const width=Math.max(205,total*235-35),height=Math.max(300,Math.max(...[...new Set(columns.values())].map(c=>[...columns.values()].filter(v=>v===c).length))*125+60);
-  for(const o of objects){
-    const col=columns.get(o.id),index=counts.get(col)||0;counts.set(col,index+1);
-    const inColumn=[...columns.values()].filter(v=>v===col).length;
-    placed.set(o.id,{x:30+col*235,y:(height-inColumn*125)/2+index*125+26});
-  }
+  const layoutView=JSON.stringify([perspective,scope]);
+  const {width,height,placed}=geometry(objects,edges,state.layout.views[layoutView]);
   const fit=Math.min(1,Math.max(.5,(view.clientWidth-16)/width));
   const scale=zoom*fit;
   const wrap=el('div','','graph-wrap');drawing.style.width=width+'px';drawing.style.height=height+'px';paper.setAttribute('width',width);paper.setAttribute('height',height);
   drawing.style.transform='scale('+scale+')';drawing.style.transformOrigin='0 0';wrap.style.width=width*scale+'px';wrap.style.height=height*scale+'px';wrap.append(drawing);const space=el('div','','pan-space');space.style.padding=view.clientHeight/2+'px '+view.clientWidth/2+'px';space.append(wrap);view.append(space);
+  function redraw(){
+    paper.replaceChildren(defs);drawing.querySelectorAll('.edge-label').forEach(label=>label.remove());
   const labelPositions=[];
   for(const edge of edges){
     const a=placed.get(edge.from),b=placed.get(edge.to),forward=b.x>a.x;
-    const x1=a.x+(forward?146:0),x2=b.x+(forward?0:146),y1=a.y+34,y2=b.y+34,middle=(x1+x2)/2;
+    const offset=edges.some(other=>other.from===edge.to&&other.to===edge.from)?(forward?-16:16):0;
+    const x1=a.x+(forward?146:0),x2=b.x+(forward?0:146),y1=a.y+34+offset,y2=b.y+34+offset,middle=(x1+x2)/2;
     const d=a.x===b.x?'M'+a.x+' '+y1+' C 4 '+y1+' 4 '+y2+' '+b.x+' '+y2:'M'+x1+' '+y1+' C '+middle+' '+y1+' '+middle+' '+y2+' '+x2+' '+y2;
     paper.append(svg('path',{d,fill:'none',stroke:'#8897ad','stroke-width':1.5,'marker-end':'url(#arrow)'}));
     const label=button(edge.records.length===1?word(edge.records[0].type):edge.records.length+' links',()=>inspectConnection(edge),'edge-label');
@@ -263,19 +268,48 @@ function graph(view,objects,edges){
     while(labelPositions.some(p=>Math.abs(p.x-x)<74&&Math.abs(p.y-y)<23))y+=24;
     labelPositions.push({x,y});label.style.left=x+'px';label.style.top=y+'px';drawing.append(label);
   }
+  }
+  redraw();
   for(const o of objects){
     const card=el('div','','object-card');
     const b=button('',()=>pick(o.id),'node');b.setAttribute('aria-pressed',String(o.id===selected));b.append(el('small',title(o.kind),'type'),el('strong',o.name));card.append(b);
     const n=children(o.id).length;
     if(n){const enter=button(n+' inside　›',()=>openScope(o.id),'enter-node');enter.setAttribute('aria-label','Explore '+o.name+' contents');card.append(enter)}
     const pos=placed.get(o.id);card.style.left=pos.x+'px';card.style.top=pos.y+'px';drawing.append(card);
+    let drag=null,suppress=false;
+    card.onpointerdown=e=>{
+      if(e.button!==0||e.target.closest('.enter-node'))return;
+      drag={x:e.clientX,y:e.clientY,start:{...pos},pointer:e.pointerId};
+      suppress=false;
+    };
+    card.onpointermove=e=>{
+      if(!drag||e.pointerId!==drag.pointer)return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!suppress&&Math.hypot(dx,dy)<4)return;
+      suppress=true;card.setPointerCapture(e.pointerId);
+      pos.x=Math.max(0,Math.min(100000,Math.round(drag.start.x+dx/scale)));
+      pos.y=Math.max(0,Math.min(100000,Math.round(drag.start.y+dy/scale)));
+      card.style.left=pos.x+'px';card.style.top=pos.y+'px';redraw();
+    };
+    card.onpointerleave=()=>{if(!suppress)drag=null};
+    card.onpointercancel=()=>{if(drag){Object.assign(pos,drag.start);drag=null;render()}};
+    card.addEventListener('click',e=>{if(suppress){e.stopImmediatePropagation();suppress=false}},true);
+    card.onpointerup=async e=>{
+      if(!drag)return;
+      drag=null;if(!suppress)return;
+      try{
+        const owner=state;
+        const saved=await request('layout',{view:layoutView,revision:owner.layout.revision,positions:{[o.id]:pos}});
+        if(state===owner){state.layout=saved;await render()}
+      }catch(error){await refresh();onError(error)}
+    };
+
 
   }
 }
-function canvas(){
-  const o=object(selected),layout=el('div','','layout'+(o?' inspecting':'')),rail=el('aside');
+function configureRail(rail,label){
   const divider=el('div','','rail-divider');
-  divider.tabIndex=0;divider.setAttribute('role','separator');divider.setAttribute('aria-label','Perspective pane width');
+  divider.tabIndex=0;divider.setAttribute('role','separator');divider.setAttribute('aria-label',label);
   divider.setAttribute('aria-orientation','vertical');
   function setRailWidth(value){
     const max=Math.min(380,Math.floor(innerWidth*.30)),width=Math.max(112,Math.min(max,value));
@@ -287,7 +321,12 @@ function canvas(){
   divider.onpointermove=e=>{if(divider.hasPointerCapture(e.pointerId))setRailWidth(e.clientX-rail.getBoundingClientRect().left)};
   divider.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setRailWidth(rail.offsetWidth+(e.key==='ArrowRight'?16:-16))}};
   if(innerWidth>560)setRailWidth(Number(localStorage.getItem('studio.railWidth'))||154);
-  rail.append(divider,el('p','Perspectives','rail-label'));
+  rail.append(divider);
+}
+function canvas(){
+  const o=object(selected),layout=el('div','','layout'+(o?' inspecting':'')),rail=el('aside');
+  configureRail(rail,'Perspective pane width');
+  rail.append(el('p','Perspectives','rail-label'));
   for(const name of ['Overview',...Object.keys(state.schema.families)]){
     const b=button(name,()=>{scope=null;perspective=name;query='';selected=null;render()},'rail-button');
     b.setAttribute('aria-pressed',String(name===perspective));rail.append(b);
@@ -382,9 +421,187 @@ function rules(s){
       async values=>{if(values.check!=='required-relationship')for(const key of ['subjectKind','direction','relationship','peerKind'])delete values[key];const m=clone();m.rules.push({id:'rule.'+crypto.randomUUID(),...values});await save(m,'Rule saved.')});
   }));s.append(details);
 }
+const startParams=new URLSearchParams(location.search);
+const decisionTabs=['Overview','Designs','Feedback','Draft'];
+let decisionId=startParams.get('decision')||'',reviewTab=startParams.get('view')||'Overview',cell=[0,0];
+let showArchived=false,showProposalInspector=innerWidth>=1000;
+project=startParams.get('project')||project;
+if(decisionId||startParams.get('workspace')==='review')mode='Review';
+function reviewLocation(){
+  const params=new URLSearchParams({project,workspace:'review'});
+  if(decisionId){params.set('decision',decisionId);params.set('view',reviewTab)}
+  history.replaceState(null,'','?'+params);
+}
+function openDecision(id,tab='Overview'){
+  decisionId=id;reviewTab=tab;productRevision='';cell=[0,0];reviewLocation();return render();
+}
+function newDecision(){
+  formDialog('New decision',f=>{
+    f('id','Decision ID').required=true;
+    f('title','Decision question').required=true;
+    f('brief','Shared brief','','long').required=true;
+    f('scenarios','Scenarios · one per line','','long').required=true;
+    f('participants','Participant IDs · one per line','','long').required=true;
+  },async v=>{
+    const lines=value=>value.split('\n').map(line=>line.trim()).filter(Boolean);
+    await request('design-event',{...v,action:'create',scenarios:lines(v.scenarios),participants:lines(v.participants)});
+    dialog.close();await openDecision(v.id);
+  },'Create decision');
+}
 async function review(){
-  const s=sheet('Review changes'),head=state.versions[0];
-  const refs=state.refs.map(ref=>[ref,ref.replace(/^refs\/(heads|tags|remotes)\//,'')]);
+  const shell=el('div','','review-shell'),rail=el('aside','','review-nav'),s=el('article','','review-workspace');
+  configureRail(rail,'Review pane width');
+  rail.setAttribute('role','navigation');rail.setAttribute('aria-label','Review workspace');shell.append(rail,s);main.append(shell);
+  function item(label,id,detail=''){
+    const b=button(label,()=>id?openDecision(id):openWorkingCopy(),'rail-button review-item');
+    if(detail)b.append(el('small',detail));
+    b.setAttribute('aria-pressed',String(decisionId===id));
+    if(decisionId===id)b.setAttribute('aria-current','page');
+    return b;
+  }
+  rail.append(el('p','Review','rail-label'),item('Working copy',''),el('p','Design decisions','rail-label review-rail-group'));
+  const toolbar=el('div','','toolbar review-toolbar');
+  toolbar.append(el('h1','Review'),button('+ Decision',newDecision,'primary'));
+  shell.append(toolbar);
+  s.append(el('p','Loading review…','muted'));
+  const decisions=await request('designs?summaries');if(!shell.isConnected)return;
+  for(const entry of decisions.filter(d=>!d.archivedAt))rail.append(item(entry.title,entry.id,entry.stage));
+  const archived=decisions.filter(d=>d.archivedAt);
+  if(archived.length){
+    const b=button(showArchived?'Hide archived':'Show archived ('+archived.length+')',()=>{showArchived=!showArchived;return render()},'review-item');
+    b.setAttribute('aria-expanded',String(showArchived||archived.some(d=>d.id===decisionId)));rail.append(b);
+    if(showArchived||archived.some(d=>d.id===decisionId))for(const entry of archived)rail.append(item(entry.title,entry.id,'Archived'));
+  }
+  s.replaceChildren();
+  if(!decisionId)return workingReview(s);
+  const d=await request('design?id='+encodeURIComponent(decisionId));if(!s.isConnected)return;
+  if(!decisionTabs.includes(reviewTab))reviewTab='Overview';
+  reviewLocation();
+  const change=async(action,extra={})=>{
+    await request('design-event',{action,id:d.id,rev:d.rev,...extra});
+    return render();
+  };
+  const actions=row(button('Refresh',()=>render()),button(d.archivedAt?'Restore decision':'Archive decision',()=>{
+    if(d.archivedAt)return change('restore');
+    formDialog('Archive decision',(f,form)=>form.append(el('p','Move this decision to the archived list. Its brief, reviews and draft will be available there.')),async()=>{
+      await request('design-event',{action:'archive',id:d.id,rev:d.rev});
+      dialog.close();showArchived=true;await openDecision('');
+    },'Archive decision');
+  }));
+  const header=el('div','','review-heading');
+  const label=el('div');
+  label.append(el('h1',d.title),el('p',d.archivedAt?'Archived · '+d.stage:d.stage,'muted'));
+  header.append(label,actions);s.append(header);
+  if(!d.archivedAt&&d.stage==='Independent proposals'){
+    const b=button('Open peer review',()=>change('reveal'),'primary');b.disabled=d.proposals.length<2;
+    actions.prepend(b);
+  }
+  if(!d.archivedAt&&d.stage==='Peer review'){
+    const b=button('Save trade-offs',()=>formDialog('Save trade-offs',f=>{f('text','Your direction','','long').required=true},async v=>{
+      await request('design-event',{action:'choose',id:d.id,rev:d.rev,...v});
+      dialog.close();await render();
+    },'Save trade-offs'),'primary');
+    b.disabled=!d.reviews.length;actions.prepend(b);
+  }
+  if(d.draftRef&&reviewTab!=='Draft')actions.prepend(button('Inspect draft',()=>switchTab('Draft'),'primary'));
+  const nav=el('div','','review-tabs');nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Decision views');
+  function switchTab(tab){reviewTab=tab;reviewLocation();return render()}
+  for(const tab of decisionTabs){
+    const b=button(tab,()=>switchTab(tab));
+    if(tab===reviewTab)b.setAttribute('aria-current','page');
+    nav.append(b);
+  }
+  s.append(nav);
+  if(reviewTab==='Designs')return proposalsView(s,d);
+  if(reviewTab==='Draft'){
+    if(d.draftRef){
+      s.append(el('h2','Named draft'),el('p',d.draftRef.replace('refs/heads/',''),'muted'));
+      draftActions(s,d);
+      return revisionContent(s,d.baseRef,d.draftRef,true);
+    }
+    s.append(el('p','A named draft will appear here after the synthesis and final feedback.'));return;
+  }
+  if(reviewTab==='Feedback')return feedbackView(s,d);
+  const overview=el('div','','review-overview');s.append(overview);
+  if(d.choice)overview.append(el('h2','Your trade-offs'),el('p',d.choice));
+  if(d.synthesis)overview.append(el('h2','Consolidated design'),el('p',d.synthesis.text));
+  overview.append(el('h2','Original brief'),el('p',d.brief),el('p',d.proposals.length+' of '+d.participants.length+' proposals received · '+d.reviews.length+' peer reviews · '+d.feedback.length+' final responses','muted'));
+}
+
+function feedbackView(s,d){
+  s.append(el('h2','Peer reviews'));
+  if(!d.reviews.length)s.append(el('p','No peer reviews submitted.','muted'));
+  else{
+    const grid=el('div','','peer-grid');
+    for(const proposal of d.proposals){
+      const group=el('section','','peer-group');
+      group.append(el('h3',proposal.name));
+      const reviews=d.reviews.filter(r=>r.target===proposal.author);
+      if(!reviews.length)group.append(el('p','No reviews submitted.','muted'));
+      for(const entry of reviews){
+        group.append(el('h4',entry.author),el('p',entry.text));
+      }
+      grid.append(group);
+    }
+    s.append(grid);
+  }
+  s.append(el('h2','Final feedback'));
+  if(!d.feedback.length)s.append(el('p','No final feedback submitted.','muted'));
+  for(const entry of d.feedback){
+    const note=el('section','','review-note');
+    note.append(el('h3',entry.author),el('p',entry.text));s.append(note);
+  }
+}
+async function proposalsView(s,d){
+ if(!d.proposals.length){s.append(el('p','Waiting for independent proposals.'));return}
+ const evidence=await request('evidence?'+new URLSearchParams({architecture:d.baseRef}));if(!s.isConnected)return;
+ const shell=s.closest('.review-shell'),grid=el('div','','design-grid');
+ const {pane:side,body}=inspectorFrame();
+ side.classList.add('review-inspector');
+ const close=()=>{showProposalInspector=false;syncInspector();grid.querySelector('[aria-pressed=true]')?.focus()};
+ const table=el('table'),h=el('tr');h.append(el('th','Scenario'),...d.proposals.map(p=>el('th',p.name)));table.append(h);
+ function inspect(i,j){cell=[i,j];const p=d.proposals[j];body.replaceChildren(row(el('span','Proposal','chip'),button('Close',close)),el('h2',p.name),el('small','Submitted by '+p.author));
+ body.firstChild.classList.add('paneltop');
+ for(const [k,v] of [['Scenario',d.scenarios[i]],['Outcome',p.outcomes[i]],['Reasoning',p.rationale],['Assumption',p.assumption],['Proposed test',p.test],['Affected objects',p.affected.join(', ')],['Peer observations',d.reviews.filter(r=>r.target===p.author).map(r=>r.author+' · '+r.text).join('\n')||'None submitted.']])body.append(el('h3',k),el('p',v));
+ body.append(el('h3','Product evidence'));
+ const receipts=evidence.records.filter(r=>p.affected.includes(r.subject));
+ for(const r of receipts){body.append(el('p',r.checkName+' · '+r.result+' at '+r.productCommit.slice(0,10)+' · '+(r.reasons.join(' · ')||'Matches current revisions')),el('small',r.artifact))}
+ if(!receipts.length)body.append(el('p','No recorded checks for these objects.'));
+ table.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cell===i+','+j)))}
+ d.scenarios.forEach((v,i)=>{const tr=el('tr');tr.append(el('th',v));d.proposals.forEach((p,j)=>{const td=el('td'),b=button(p.outcomes[i],()=>inspect(i,j));b.dataset.cell=i+','+j;td.append(b);tr.append(td)});table.append(tr)});
+ const toggle=button('',()=>{showProposalInspector=!showProposalInspector;syncInspector()});
+ function syncInspector(){
+   side.hidden=!showProposalInspector;
+   shell.classList.toggle('review-inspecting',showProposalInspector);
+   toggle.textContent=showProposalInspector?'Hide inspector':'Show inspector';
+   toggle.setAttribute('aria-expanded',String(showProposalInspector));
+ }
+ table.addEventListener('click',event=>{if(event.target.closest('button')){showProposalInspector=true;syncInspector();if(innerWidth<=850)side.scrollIntoView({block:'start'})}});
+ grid.append(table);s.append(toggle,grid);shell.append(side);syncInspector();inspect(Math.min(cell[0],d.scenarios.length-1),Math.min(cell[1],d.proposals.length-1));
+}
+function openWorkingCopy(from){
+  comparison=from?{from,to:''}:null;
+  mode='Review';return openDecision('');
+}
+function draftActions(s,d){
+  if(d.stage==='Working draft updated'){
+    s.append(button('Review working copy',()=>openWorkingCopy(d.baseRef),'primary'));
+  }else if(!d.archivedAt&&state.digest===d.baseDigest){
+    s.append(button('Use as working copy',()=>formDialog('Use this draft as the working copy?',(f,form)=>{
+      form.append(el('p','Apply the reviewed model to the working copy so you can validate and approve it.'));
+    },async()=>{
+      await request('design-event',{action:'use-draft',id:d.id,rev:d.rev});
+      dialog.close();comparison={from:d.baseRef,to:''};decisionId='';reviewTab='Overview';
+      reviewLocation();await refresh('Draft applied. Review and approve the working copy.');
+    },'Use as working copy'),'primary'));
+  }else if(!d.archivedAt){
+    s.append(el('p','The working copy has changed since this decision began. Reconcile those changes before applying the draft.'),button('Review working copy',()=>openWorkingCopy()));
+  }
+}
+async function workingReview(s){
+  const head=state.versions[0];
+  s.append(el('h1','Review changes'));
+  const refs=[...(comparison?.from && !state.refs.includes(comparison.from)?[[comparison.from,'Pinned decision baseline']]:[]),...state.refs.map(ref=>[ref,ref.replace(/^refs\/(heads|tags|remotes)\//,'')])];
   const defaultFrom=head?'refs/tags/'+head:'';
   const from=comparison?.from??defaultFrom,to=comparison?.to??'';
   const controls=el('div','','comparison');
@@ -395,7 +612,7 @@ async function review(){
   }
   choose('Compare from',[['','Empty baseline'],...refs],from,'from');
   choose('Compare to',[['','Working draft'],...refs],to,'to');
-  controls.append(button('Name current proposal',()=>{
+  controls.append(button('Save working copy as proposal',()=>{
     formDialog('Save working draft as a proposal',f=>{f('name','Proposal name','').required=true},async values=>{
       const result=await request('save-proposal',values);
       comparison={from:state.refs.includes('refs/heads/'+state.branch)?'refs/heads/'+state.branch:defaultFrom,to:result.ref};
@@ -403,16 +620,32 @@ async function review(){
     },'Save proposal');
   }));
   s.append(controls);
+  return revisionContent(s,from,to);
+}
+async function revisionContent(s,from,to,inDecision=false){
+  const revision=await request('review-revision?'+new URLSearchParams({ref:to}));
+  if(!s.isConnected)return;
+  const target=revision.commit||'';
+  if(target)$('#draft').textContent='Saved revision';
   if(!to){
-    s.append(el('h3','Validation'));
-    if(state.findings.length)showFindings(s,state.findings);else s.append(el('p','Structural checks passed.'));
-    rules(s);
+    const approval=el('section','','release-readiness');approvalPanel(approval,revision);s.append(approval);
   }
+  s.append(el('h3','Validation'));
+  if(to)s.append(el('p','Saved revision '+target.slice(0,10),'muted'));
+  if(revision.findings.length)showFindings(s,revision.findings,to?revision.names:null);
+  else s.append(el('p','No architecture validation findings.'));
+  if(!to)rules(s);
   const evidence=el('section');s.append(evidence);
-  await evidencePanel(evidence,null,to);
+  await evidencePanel(evidence,null,target);
+  if(!s.isConnected)return;
   if(project==='demo'&&!object('event.delivery')&&!to)s.append(button('Load sample proposal',async()=>{await request('proposal',{});await refresh('Sample proposal applied.')}));
-  const changes=await request('diff?'+new URLSearchParams({from,to}));
-  s.append(el('h3',changes.length+' changes'));
+  const changes=await request('diff?'+new URLSearchParams({from,to:target}));
+  if(!s.isConnected)return;
+  const diffList=el('div','','review-changes');
+  const setExpanded=value=>diffList.querySelectorAll('details').forEach(section=>{section.open=value});
+  const diffHeader=row(el('h3',changes.length+(!from?' initial inventory changes':' changes')));
+  if(changes.length)diffHeader.append(button('Expand all',()=>setExpanded(true)),button('Collapse all',()=>setExpanded(false)));
+  diffHeader.classList.add('diff-heading');s.append(diffHeader,diffList);
   for(const change of changes){
     const d=el('details','','change'),entry=change.after??change.before;
     d.append(el('summary',title(change.action)+' · '+(entry?.name||change.id)));
@@ -420,21 +653,33 @@ async function review(){
     if(change.before&&change.after&&typeof entry==='object'&&!Array.isArray(entry)){
       for(const field of fields)if(JSON.stringify(change.before[field])!==JSON.stringify(change.after[field]))d.append(el('b',title(field)),el('pre',JSON.stringify(change.before[field])+' → '+JSON.stringify(change.after[field])));
     }else d.append(el('pre',JSON.stringify(entry,null,2)));
-    if(change.affected.length)d.append(el('p','Affected · '+change.affected.map(id=>object(id)?.name||id).join(', ')));s.append(d);
+    if(change.affected.length)d.append(el('p','Affected · '+change.affected.map(id=>revision.names[id]||id).join(', ')));diffList.append(d);
   }
-  if(to){s.append(el('p','Comparing saved revisions. Select Working draft to validate and approve current work.','muted'));return}
-  const human=state.findings.some(f=>f.severity==='review'),confirmCheck=el('input');confirmCheck.type='checkbox';
+  if(to&&!inDecision)s.append(button('Review working copy',()=>openWorkingCopy(from)));
+}
+function approvalPanel(s,revision){
+  const human=revision.findings.some(f=>f.severity==='review'),confirmCheck=el('input');confirmCheck.type='checkbox';
   if(human){const label=el('label','','check');label.append(confirmCheck,'I reviewed the human judgement rules.');s.append(label)}
   const approve=button(state.approval?'Revision approved':'Approve revision…',async()=>{
     approve.disabled=true;
     try{await request('approve',{reviewed:confirmCheck.checked});await refresh('Approval recorded.')}finally{approve.disabled=Boolean(state.approval)}
   },'primary');
-  approve.disabled=!!state.approval||!state.model.objects.length||state.findings.some(f=>f.severity==='error');s.append(el('h3','Approval'),approve);
+  const blocked=revision.findings.filter(f=>f.severity==='error').length;
+  approve.disabled=Boolean(state.approval)||!state.model.objects.length||Boolean(blocked);
+  s.prepend(el('h2','Approval'));
+  if(state.approval){
+    s.append(el('p','This revision is approved and ready to publish.'),button('Continue to Publish',()=>{mode='Publish';return render()},'primary'));
+  }else{
+    if(human){approve.disabled=true;confirmCheck.onchange=()=>{approve.disabled=!confirmCheck.checked||Boolean(blocked)}}
+    s.append(el('p',blocked?'Resolve '+blocked+' validation '+(blocked===1?'error':'errors')+' before approval.':state.model.objects.length?'Approve this working revision to enable publication.':'Create an architecture object before approval.'),approve);
+  }
 }
 function publication(){
   const s=sheet('Publish baseline');
-  s.append(el('p',state.approval?'Approved by '+state.approval.actor+' · '+new Date(state.approval.at).toLocaleString():'Review and approve this revision before publishing.'));
-  if(!state.approval)s.append(button('Review revision',()=>{mode='Review';render()}));
+  const blocked=state.findings.filter(f=>f.severity==='error').length;
+  s.append(el('p','Working copy · '+state.digest.slice(0,10),'muted'));
+  s.append(el('p',state.approval?'Approved by '+state.approval.actor+' · '+new Date(state.approval.at).toLocaleString():blocked?'Approval blocked by '+blocked+' validation '+(blocked===1?'error.':'errors.'):'Approve the working copy to publish a baseline.'));
+  if(!state.approval)s.append(button('Review working copy',()=>openWorkingCopy(),'primary'));
   else s.append(button('Publish release…',()=>formDialog('Publish baseline',f=>{f('version','Version','v0.1.0').required=true},async v=>{await request('publish',v);dialog.close();await refresh('Baseline published.')},'Publish'),'primary'));
   s.append(el('h3','Releases'));
   if(!state.versions.length)s.append(el('p','No published baselines.','muted'));
@@ -445,11 +690,18 @@ function publication(){
   }
 }
 async function render(){
+  $('#draft').textContent=mode==='Review'&&decisionId?'Design decision':state.approval?'Approved revision':'Working draft';
   main.replaceChildren();document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-current',b.dataset.mode===mode?'page':'false'));
   if(mode==='Canvas')canvas();else if(mode==='Review')await review();else publication();
 }
-$('#projects').onchange=async event=>{project=event.target.value;productRevision='';scope=null;comparison=null;selected=null;query='';perspective='Overview';mode='Canvas';zoom=1;await refresh().catch(onError)};
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;render().catch(onError)};
+$('#projects').onchange=async event=>{if(event.target.value==='new-project'){
+  event.target.value=project;
+  dialog.replaceChildren(el('h2','Create a new project'),el('p','Copy this prompt into your local coding assistant to create and open a project.'));
+  const prompt=el('textarea');prompt.setAttribute('aria-label','Project setup prompt');prompt.readOnly=true;
+  prompt.value='Use Architecture Studio at '+state.studioRoot+'. Ask me for the new project name and destination. Create a new Git repository there, read the Studio authoring SKILL.md, then run node studio.mjs serve --repo <absolute project path> from the Studio checkout on an available port. Give me the URL and select my project. Ask for my first workflow before adding architecture objects.';
+  dialog.append(prompt,row(button('Copy prompt',async()=>{await navigator.clipboard.writeText(prompt.value);notify('Project prompt copied.')}),button('Close',()=>dialog.close())));dialog.showModal();return;
+}project=event.target.value;history.replaceState(null,'',location.pathname);decisionId='';reviewTab='Overview';productRevision='';scope=null;comparison=null;selected=null;query='';perspective='Overview';mode='Canvas';zoom=1;await refresh().catch(onError)};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;if(mode==='Review')reviewLocation();else history.replaceState(null,'','?'+new URLSearchParams({project}));render().catch(onError)};
 setInterval(async()=>{
   if(!state||stale)return;
   const key=project;

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {design,event,listDesigns,packet} from './src/designs.mjs';
+import {layouts,place,inspectLayout} from './src/layout.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +17,7 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const args=process.argv.slice(2);
 function option(flag,fallback){const i=args.indexOf(flag);if(i<0)return fallback;check(args[i+1],'Missing value for '+flag);return args.splice(i,2)[1]}
 const configuredRepo=option('--repo','');
-const repoPath=configuredRepo||path.resolve(root,'../tsi-architecture');
+const repoPath=configuredRepo||process.cwd();
 const productPath=option('--product-repo','');
 const port=Number(option('--port','8771'));
 const version=option('--version',''),tag=option('--baseline',''),focus=option('--object',''),target=option('--target','agent-context');
@@ -51,12 +53,25 @@ function receiptId({current,reasons,...receipt}){return digest(receipt)}
 function serve(){
   const repos=new Map([['festival',demo(true)],['demo',demo()]]);
   const projects=[['festival','Festival operations'],['demo','Booking demo']];
-  if(configuredRepo||fs.existsSync(repoPath)){
+  if(configuredRepo){
     repos.set('project',new Repository(repoPath));
     projects.push(['project',path.basename(repoPath)]);
   }
   check(!productPath||repos.has('project'),'Supply --repo PATH when linking a product checkout.');
   const products=new Map([['festival',setupFestival(repos.get('festival'),JSON.parse(fs.readFileSync(path.join(root,'examples/festival.json'))))]]);
+  const festival=repos.get('festival'),pilot='festival-outage';
+  const arrangement=JSON.parse(fs.readFileSync(path.join(root,'examples/festival-layout.json')));
+  const savedLayout=layouts(festival);
+  if(!savedLayout.views[arrangement.view]){
+    const existing=new Set(festival.read().objects.map(o=>o.id));
+    const positions=Object.fromEntries(Object.entries(arrangement.positions).filter(([id])=>existing.has(id)));
+    place(festival,{...arrangement,positions,revision:savedLayout.revision});
+  }
+  if(!listDesigns(festival).includes(pilot)){
+    const fixture=JSON.parse(fs.readFileSync(path.join(root,'examples/festival-outage.json')));
+    event(festival,'create',pilot,fixture,products.get('festival'));
+    for(const submission of fixture.submissions)event(festival,'submit',pilot,submission);
+  }
   if(productPath)products.set('project',new Repository(productPath));
   const server=http.createServer(async(req,res)=>{
     function send(data,type='application/json',code=200){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(type==='application/json'?pretty(data):data)}
@@ -84,7 +99,22 @@ function serve(){
           check(Number(products.get(key).git(['cat-file','-s',spec]))<=120000,'Artifact exceeds preview limit.');
           return send({text:products.get(key).git(['show',spec])});
         }
-        if(op==='state')return send({...state(repo),refs:repo.reviewRefs(),projects});
+        if(op==='designs'){
+          const ids=listDesigns(repo);
+          if(!url.searchParams.has('summaries'))return send(ids);
+          return send(ids.map(id=>{
+            const {title,stage,archivedAt}=design(repo,id);
+            return {id,title,stage,archivedAt};
+          }));
+        }
+        if(op==='review-revision'){
+          const ref=url.searchParams.get('ref');
+          const commit=ref?repo.git(['rev-parse','--verify','--end-of-options',ref+'^{commit}']):null;
+          const model=commit?repo.revision(commit):repo.read();
+          return send({commit,findings:findings(model),names:Object.fromEntries(model.objects.map(o=>[o.id,o.name]))});
+        }
+        if(op==='design')return send(design(repo,url.searchParams.get('id')));
+        if(op==='state')return send({...state(repo),layout:layouts(repo),studioRoot:root,refs:repo.reviewRefs(),projects});
         if(op==='digest')return send({digest:digest(repo.read()),branch:repo.branch()});
         if(op==='diff')return send(compare(repo,url.searchParams.has('from')?url.searchParams.get('from'):repo.versions()[0],url.searchParams.get('to')));
         if(op==='impact')return send(impact(repo.read(),url.searchParams.get('id')));
@@ -94,6 +124,8 @@ function serve(){
       let body='';for await(const chunk of req){body+=chunk;check(body.length<2e6,'Model too large.')}
       const data=JSON.parse(body);
       check(data.branch===repo.branch(),'Branch changed. Reload first.');
+      if(op==='layout')return send(place(repo,data));
+      if(op==='design-event')return send(event(repo,data.action,data.id,data,products.get(key)));
       if(op==='save')repo.save(data.model,data.digest);
       else if(op==='proposal'&&key==='demo')repo.save(proposal(repo),data.digest);
       else if(op==='save-proposal')return send({ref:repo.saveProposal(data.name,data.digest)});
@@ -111,6 +143,13 @@ try{
     const repo=new Repository(repoPath),model=repo.read();
     let result;
     switch(command){
+      case 'design':{
+        if(arg==='list')result=listDesigns(repo);
+        else if(arg==='show'||arg==='packet'){const d=design(repo,other);result=arg==='packet'?packet(d):d}
+        else {const payload=args[3]?JSON.parse(fs.readFileSync(args[3])):{};const d=event(repo,arg,other,payload,productPath?new Repository(productPath):null);result={id:d.id,stage:d.stage,rev:d.rev,draftRef:d.draftRef}}
+        break}
+      case 'layout':result=inspectLayout(repo,arg,other);break;
+      case 'place':result=place(repo,JSON.parse(fs.readFileSync(arg)));break;
       case 'index':result=model.objects.map(({id,name,kind,parentId})=>({id,name,kind,parentId}));break;
       case 'schema':result={families,layers,statuses,relations};break;
       case 'draft':result={baseDigest:digest(model),model};break;

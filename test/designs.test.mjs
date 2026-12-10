@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {Repository,digest} from '../src/repository.mjs';
+import {event,design,packet,listDesigns} from '../src/designs.mjs';
+const seed=JSON.parse(fs.readFileSync(new URL('../examples/festival-outage.json',import.meta.url)));
+test('festival decision survives a harness handoff and yields a named, unapproved draft',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'studio-decision-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ execFileSync('git',['init','-q',dir]);fs.copyFileSync(new URL('../examples/festival.json',import.meta.url),path.join(dir,'architecture.json'));
+ const r=new Repository(dir),id='test-outage',run=(a,p)=>event(r,a,id,p);
+ const first=run('create',seed);assert.deepEqual(listDesigns(r),[id]);
+ run('submit',seed.submissions[0]);assert.throws(()=>run('reveal'));assert.throws(()=>run('submit',seed.submissions[0]));
+ run('submit',seed.submissions[1]);assert.deepEqual(packet(design(r,id)),packet(first));assert.throws(()=>run('reveal',{rev:first.rev}));run('reveal');assert.throws(()=>run('submit',seed.submissions[2]));
+ run('review',{author:'codex-b',target:'codex-a',text:'Test the ledger after a restart.'});
+ run('choose',{text:'Pilot test only. Accept redirecting guests.'});
+ const model=r.read();model.objects.find(o=>o.id==='entry.policy').definition='Offline re-entry requires a recorded exit and one supervised gate.';
+ const syn=run('synthesize',{model,text:'One designated gate.'});
+ assert.throws(()=>run('draft',{name:'early'}));assert.throws(()=>run('feedback',{author:'codex-a',revision:'stale',text:'ok'}));
+ run('feedback',{author:'codex-b',revision:syn.synthesis.revision,text:'Test duplicate scans at two gates.'});
+ const original=r.read(),edited=structuredClone(original);edited.name+=' changed';r.save(edited,digest(original));assert.throws(()=>run('draft',{name:'stale'}));r.save(original,digest(edited));
+ const d=run('draft',{name:'festival-choice'});assert.deepEqual(r.revision(d.draftRef),model);assert.deepEqual(r.read(),original);run('use-draft');assert.deepEqual(r.read(),model);assert.equal(r.approval(digest(model)),null);
+});

@@ -1,3 +1,5 @@
 Use src/model.mjs for domain semantics. Application operations in src/application.mjs are shared between the web service and CLI. Keep filesystem and Git access in adapters. Preserve stable object and relationship IDs. Use the README commands and an isolated checkout for proposals and verification. The booking example belongs in examples. User architecture repositories are populated only by explicit authoring actions.
 
 For project authoring, read .agents/skills/architecture-studio/SKILL.md and choose the matching entry point: greenfield design, source-grounded mapping, or ongoing evolution. Use the CLI schema, draft, query and impact operations to keep model context small.
+
+For an architectural choice, use **Compare designs** in the project authoring skill. Any external harness can lead. Check existing decisions before creating one. Give the same pinned brief to fresh, isolated participants, preserve original submissions, and wait for the owner to release peer review and choose the trade-offs. Studio stores the work locally and calls no model providers.

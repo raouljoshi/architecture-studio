@@ -28,3 +28,29 @@ Set STUDIO to the absolute studio checkout and ARCH to the architecture reposito
 - “Model a new room-booking project from this workflow. Show the requester, approval policy and confirmation event. Flag unresolved policy decisions.”
 - “Read this existing repository. Trace one checkout workflow from its UI through a test. Create a sourced draft in this separate architecture repo.”
 - “A product test exposed a new cancellation case. Trace the affected decisions, propose a revision against our pinned baseline, and identify which evidence needs to be rerun.”
+
+## Compare designs with an external lead
+
+Give the lead one request, for example “Compare supervised re-entry designs for a festival outage. Record the brief once, obtain independent designs and stop before peer review.” The lead runs the commands. A subsequent Claude Code, Codex or other harness can resume from the decision ID. These are architecture-authoring roles outside the product model.
+
+Use `node "$STUDIO/studio.mjs" --repo "$ARCH" design ACTION [ID] [payload.json]`. On creation also supply `--product-repo "$PRODUCT"` when a product checkout exists. For the built-in festival pilot ARCH is "$HOME/Library/Application Support/Architecture Studio/festival-demo". Run list, then show festival-outage. In the web UI use /?project=festival&decision=festival-outage (use project=project for a configured architecture repo).
+
+| Action | Input and result |
+| --- | --- |
+| list / show | List decisions on this branch or read the selected decision, stage, submissions, feedback and pinned revision. For leads and human reviewers. |
+| create | Provide title, brief, scenarios (ordered text array), participants (unique lowercase IDs). A baseline snapshot includes uncommitted architecture work. |
+| packet | Export only the original context and baseline. Give each worker a fresh isolated session with the packet and the same approved product evidence. Do not mount the decision repo, its Git refs, lead chat or sibling outputs. A branch alone does not isolate readers. Scope external sharing to authorized material. |
+| submit | Lead imports each answer with author, name, rationale, assumption, test, affected (existing object IDs) and outcomes (one string per scenario in order). Ask for actual impacts and cite supporting paths in rationale. Do not fill missing guarantees. Label authors truthfully. Tell the owner about unavailable participants. |
+| reveal | Only on owner go-ahead. Locks submissions and opens peer review. Requires two submissions. The lead supplies the frozen proposals to reviewers. |
+| review | Provide author, target (another proposer ID) and text describing a strength, objection, scenario and what changed the reviewer's view. Collect all available reviews and disclose missing ones. |
+| choose | Record the owner's explicit trade-offs in text after discussing evidence, disagreement and the lead's recommendation. The owner can also record direction in Review. |
+| synthesize | Provide text with rationale and unresolved objections, plus a complete valid model derived from the pinned model. Preserve IDs. Re-submitting creates a fresh feedback round. |
+| feedback | Give reviewers the exact synthesis. Submit author, revision (synthesis.revision) and text. Return material unresolved concerns to the owner before drafting. |
+| draft | On owner direction, provide a unique lowercase name. Creates proposals/NAME with the synthesized model. The working checkout is preserved. If the base changed, reconcile against a fresh decision. |
+| use-draft | On explicit request to adopt the named draft, copies the saved model to the unchanged working baseline. Run validate, inspect Working draft and seek human approval separately. |
+
+Mutating requests after create can include rev from show to reject stale input. Refresh submissions in Review after external writes. Refs under refs/studio/designs are local Git records with revision history, accessible to trusted repo users. Never represent a model's proposed test as a passing evidence receipt. Pin new product test receipts when implementation exists.
+
+## Arrange the canvas
+
+Run `node "$STUDIO/studio.mjs" --repo "$ARCH" layout [Perspective] [parentId]` to inspect visible object IDs, positions in unscaled canvas pixels, nominal card dimensions, overlaps and directed connections. The default is the top-level Overview. Preserve the returned revision and view in a JSON file with positions mapping the IDs you want to move to nonnegative integer x and y coordinates. Apply it with `place FILE` and inspect the view again. Group related objects, reserve space for edge labels, and inspect the rendered canvas for crossings and long titles. The overlap list uses nominal rectangles. Layout is stored in a branch-specific local Git ref separate from architecture approval. Reload the browser after external placement changes.
