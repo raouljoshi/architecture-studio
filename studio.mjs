@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import {design,event,listDesigns,packet} from './src/designs.mjs';
+import {workflow} from './src/workflow.mjs';
+import {dispatch} from './src/dispatch.mjs';
 import {layouts,place,inspectLayout} from './src/layout.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,6 +24,7 @@ const productPath=option('--product-repo','');
 const port=Number(option('--port','8771'));
 const version=option('--version',''),tag=option('--baseline',''),focus=option('--object',''),target=option('--target','agent-context');
 const [command='serve',arg,other]=args;
+const aliases={'open-peer-review':'reveal','save-trade-offs':'choose'};
 const execute=promisify(execFile);
 async function authenticate(receipt){
   check(process.platform==='darwin','Owner authentication requires the macOS studio host.');
@@ -143,10 +146,16 @@ try{
     const repo=new Repository(repoPath),model=repo.read();
     let result;
     switch(command){
+      case 'workflow':process.exitCode=await workflow(repo,root,productPath,arg,other);break;
       case 'design':{
-        if(arg==='list')result=listDesigns(repo);
+        if(arg==='dispatch'){
+          check(args[3],'Supply a worker configuration JSON file.');
+          result=await dispatch(repo,other,JSON.parse(fs.readFileSync(args[3])));
+          if(result.results.some(item=>item.status==='failed'))process.exitCode=1;
+        }
+        else if(arg==='list')result=listDesigns(repo);
         else if(arg==='show'||arg==='packet'){const d=design(repo,other);result=arg==='packet'?packet(d):d}
-        else {const payload=args[3]?JSON.parse(fs.readFileSync(args[3])):{};const d=event(repo,arg,other,payload,productPath?new Repository(productPath):null);result={id:d.id,stage:d.stage,rev:d.rev,draftRef:d.draftRef}}
+        else {const payload=args[3]?JSON.parse(fs.readFileSync(args[3])):{};const d=event(repo,Object.hasOwn(aliases,arg)?aliases[arg]:arg,other,payload,productPath?new Repository(productPath):null);result={id:d.id,stage:d.stage,rev:d.rev,draftRef:d.draftRef}}
         break}
       case 'layout':result=inspectLayout(repo,arg,other);break;
       case 'place':result=place(repo,JSON.parse(fs.readFileSync(arg)));break;
@@ -163,6 +172,6 @@ try{
       case 'publish':result=publish(repo,version,digest(model));break;
       default:throw Error('Commands: serve, validate, query, impact, diff, apply, export, publish.');
     }
-    console.log(pretty(result));
+    if(result!==undefined)console.log(pretty(result));
   }
 }catch(error){console.error(error.message);process.exitCode=1}

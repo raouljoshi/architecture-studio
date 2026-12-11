@@ -49,6 +49,10 @@ Use `node "$STUDIO/studio.mjs" --repo "$ARCH" design ACTION [ID] [payload.json]`
 | draft | On owner direction, provide a unique lowercase name. Creates proposals/NAME with the synthesized model. The working checkout is preserved. If the base changed, reconcile against a fresh decision. |
 | use-draft | On explicit request to adopt the named draft, copies the saved model to the unchanged working baseline. Run validate, inspect Working draft and seek human approval separately. |
 
+For an interactive start or handoff, run `node "$STUDIO/studio.mjs" --repo "$ARCH" workflow [ID] [WORKERS.json]` in a terminal. The wizard asks for the brief or resumes the saved decision, sets the clarification preference and checkpoint, then opens the chosen lead. A resume can request a review of intervening work before proceeding. The checkpoint is a lead instruction. The owner's trade-offs, draft adoption and approval remain distinct Studio actions.
+
+For repeat runs, use `design dispatch ID WORKERS.json` from the same Studio CLI. Copy examples/dispatch-workers.json, match worker IDs to participants, and use the models available in their signed-in clients. Run dispatch only with the owner's authorization to share that decision's context with the configured providers. It uses the current stage and skips already saved submissions. Inspect failed entries and retry if appropriate. Wait for the owner's go-ahead before opening peer review. Use one harness as lead and let it record the owner's trade-offs and author the synthesis. The dispatch command does not do either.
+
 Mutating requests after create can include rev from show to reject stale input. Refresh submissions in Review after external writes. Refs under refs/studio/designs are local Git records with revision history, accessible to trusted repo users. Never represent a model's proposed test as a passing evidence receipt. Pin new product test receipts when implementation exists.
 
 ## Arrange the canvas

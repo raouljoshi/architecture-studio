@@ -492,6 +492,9 @@ async function review(){
   const header=el('div','','review-heading');
   const label=el('div');
   label.append(el('h1',d.title),el('p',d.archivedAt?'Archived · '+d.stage:d.stage,'muted'));
+  const copyId=button('Copy ID',async()=>{await navigator.clipboard.writeText(d.id);notify('Decision ID copied.')});
+  const identity=row(el('span','Decision ID'),el('code',d.id),copyId);
+  identity.classList.add('decision-identity');label.append(identity);
   header.append(label,actions);s.append(header);
   if(!d.archivedAt&&d.stage==='Independent proposals'){
     const b=button('Open peer review',()=>change('reveal'),'primary');b.disabled=d.proposals.length<2;
@@ -524,11 +527,47 @@ async function review(){
   }
   if(reviewTab==='Feedback')return feedbackView(s,d);
   const overview=el('div','','review-overview');s.append(overview);
-  if(d.choice)overview.append(el('h2','Your trade-offs'),el('p',d.choice));
-  if(d.synthesis)overview.append(el('h2','Consolidated design'),el('p',d.synthesis.text));
-  overview.append(el('h2','Original brief'),el('p',d.brief),el('p',d.proposals.length+' of '+d.participants.length+' proposals received · '+d.reviews.length+' peer reviews · '+d.feedback.length+' final responses','muted'));
+  if(d.choice)overview.append(el('h2','Your trade-offs'),decisionText(d.choice));
+  if(d.synthesis)overview.append(el('h2','Consolidated design'),decisionText(d.synthesis.text));
+  overview.append(el('h2','Original brief'),decisionText(d.brief),el('p',d.proposals.length+' of '+d.participants.length+' proposals received · '+d.reviews.length+' peer reviews · '+d.feedback.length+' final responses','muted'));
 }
 
+// Render the small Markdown subset used in proposals with text nodes only.
+function decisionText(value){
+  const block=el('div','','decision-text');
+  function inline(parent,line){
+    for(const segment of line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
+      if(segment.startsWith('**')&&segment.endsWith('**'))parent.append(el('strong',segment.slice(2,-2)));
+      else if(segment.startsWith('`')&&segment.endsWith('`'))parent.append(el('code',segment.slice(1,-1)));
+      else parent.append(document.createTextNode(segment));
+    }
+  }
+  let list,code,paragraph=[];
+  const flush=()=>{if(paragraph.length){const p=el('p');inline(p,paragraph.join(' '));block.append(p);paragraph=[]}};
+  const text=value.replace(/(^|[.!?] )((?:Strength|Objection|Concrete scenario|What would change my view|Recommendation):)\s+/gi,(_,prefix,label)=>prefix.trimEnd()+'\n\n**'+label+'** ');
+  for(const line of text.split(/\r?\n/)){
+    if(/^\s*```/.test(line)){
+      flush();list=null;
+      if(code)code=null;
+      else{code=el('pre');block.append(code)}
+      continue;
+    }
+    if(code){code.textContent+=line+'\n';continue}
+    const item=/^\s*(?:(\d+)[.)]|[-*+])\s+(.+)$/.exec(line);
+    if(item){
+      flush();
+      const tag=item[1]?'OL':'UL';
+      if(list?.tagName!==tag){list=el(tag);block.append(list)}
+      const li=el('li');inline(li,item[2]);list.append(li);continue;
+    }
+    list=null;
+    const heading=/^\s*#{1,6}\s+(.+)$/.exec(line);
+    if(heading){flush();const h=el('h4');inline(h,heading[1]);block.append(h)}
+    else if(line.trim())paragraph.push(line.trim());
+    else flush();
+  }
+  flush();return block;
+}
 function feedbackView(s,d){
   s.append(el('h2','Peer reviews'));
   if(!d.reviews.length)s.append(el('p','No peer reviews submitted.','muted'));
@@ -540,7 +579,9 @@ function feedbackView(s,d){
       const reviews=d.reviews.filter(r=>r.target===proposal.author);
       if(!reviews.length)group.append(el('p','No reviews submitted.','muted'));
       for(const entry of reviews){
-        group.append(el('h4',entry.author),el('p',entry.text));
+        const item=el('details','','peer-review');
+        item.append(el('summary',entry.author),decisionText(entry.text));
+        group.append(item);
       }
       grid.append(group);
     }
@@ -550,7 +591,7 @@ function feedbackView(s,d){
   if(!d.feedback.length)s.append(el('p','No final feedback submitted.','muted'));
   for(const entry of d.feedback){
     const note=el('section','','review-note');
-    note.append(el('h3',entry.author),el('p',entry.text));s.append(note);
+    note.append(el('h3',entry.author),decisionText(entry.text));s.append(note);
   }
 }
 async function proposalsView(s,d){
@@ -563,13 +604,17 @@ async function proposalsView(s,d){
  const table=el('table'),h=el('tr');h.append(el('th','Scenario'),...d.proposals.map(p=>el('th',p.name)));table.append(h);
  function inspect(i,j){cell=[i,j];const p=d.proposals[j];body.replaceChildren(row(el('span','Proposal','chip'),button('Close',close)),el('h2',p.name),el('small','Submitted by '+p.author));
  body.firstChild.classList.add('paneltop');
- for(const [k,v] of [['Scenario',d.scenarios[i]],['Outcome',p.outcomes[i]],['Reasoning',p.rationale],['Assumption',p.assumption],['Proposed test',p.test],['Affected objects',p.affected.join(', ')],['Peer observations',d.reviews.filter(r=>r.target===p.author).map(r=>r.author+' · '+r.text).join('\n')||'None submitted.']])body.append(el('h3',k),el('p',v));
+ for(const [k,v] of [['Scenario',d.scenarios[i]],['Outcome',p.outcomes[i]],['Reasoning',p.rationale],['Assumption',p.assumption],['Proposed test',p.test],['Affected objects',p.affected.join(', ')]])body.append(el('h3',k),decisionText(v));
+ body.append(el('h3','Peer observations'));
+ const reviews=d.reviews.filter(r=>r.target===p.author);
+ if(!reviews.length)body.append(el('p','None submitted.'));
+ for(const r of reviews)body.append(el('strong',r.author),decisionText(r.text));
  body.append(el('h3','Product evidence'));
  const receipts=evidence.records.filter(r=>p.affected.includes(r.subject));
  for(const r of receipts){body.append(el('p',r.checkName+' · '+r.result+' at '+r.productCommit.slice(0,10)+' · '+(r.reasons.join(' · ')||'Matches current revisions')),el('small',r.artifact))}
  if(!receipts.length)body.append(el('p','No recorded checks for these objects.'));
  table.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cell===i+','+j)))}
- d.scenarios.forEach((v,i)=>{const tr=el('tr');tr.append(el('th',v));d.proposals.forEach((p,j)=>{const td=el('td'),b=button(p.outcomes[i],()=>inspect(i,j));b.dataset.cell=i+','+j;td.append(b);tr.append(td)});table.append(tr)});
+ d.scenarios.forEach((v,i)=>{const tr=el('tr');tr.append(el('th',v));d.proposals.forEach((p,j)=>{const td=el('td'),b=button(p.outcomes[i],()=>inspect(i,j));b.dataset.cell=i+','+j;if(p.outcomes[i].length>180)b.title='Select to read the full outcome in the inspector';td.append(b);tr.append(td)});table.append(tr)});
  const toggle=button('',()=>{showProposalInspector=!showProposalInspector;syncInspector()});
  function syncInspector(){
    side.hidden=!showProposalInspector;

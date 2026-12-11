@@ -1,8 +1,65 @@
 # Architecture Studio
 
-Run `npm start` with Node 22+ and Git, then open http://127.0.0.1:8771. The repository picker opens the festival and booking demos. Choose Create new project to copy a setup prompt for your local assistant. Use `node studio.mjs serve --repo /path/to/another/git/repo` to work on another project. Opening an empty checkout reads an empty model in memory. The first object save creates architecture.json.
+Architecture Studio is a local workspace for modelling software architecture, comparing design proposals, and publishing approved architecture baselines from Git.
 
-Select an object on the canvas to inspect or edit it. Use its inspector to connect objects or inspect downstream impact. The demo's Review screen can apply a sample proposal. The initial comparison is against an empty baseline. Subsequent comparisons use the highest published version. External edits trigger a reload notice.
+## Quick start
+
+Install **Node.js 22 or later** and **Git**, then clone and run Studio.
+
+```sh
+git clone https://github.com/raouljoshi/architecture-studio.git
+cd architecture-studio
+npm start
+```
+
+Open [Studio on this computer](http://127.0.0.1:8771/). No provider account is needed to explore the demos.
+
+- **Canvas** opens on Festival operations. Select **Venue entry** to inspect its relationships, or open its contents to explore the underlying objects.
+- **Review** has a preloaded [festival outage decision](http://127.0.0.1:8771/?project=festival&decision=festival-outage). Open **Designs** to compare independent proposals, or **Working copy** to see how changes, validation, and product evidence fit together.
+- **Publish** manages approved architecture baselines. The built-in approval step requires macOS device-owner authentication.
+
+Keep the server running in one terminal. If you use cmux, run `cmux browser open-split http://127.0.0.1:8771/` in a terminal inside cmux to put the browser beside your assistant.
+
+## Open your own project
+
+Studio reads and writes an architecture model in a local Git repository. For a new project, create an empty Git repository and open it with Studio.
+
+```sh
+ARCH="$HOME/my-architecture"
+git init "$ARCH"
+node studio.mjs serve --repo "$ARCH" --port 8772
+```
+
+Open [Studio on port 8772](http://127.0.0.1:8772/) and select your project. The first object save creates `architecture.json`. To model an existing product, keep its code in its existing repository and use `--product-repo /absolute/path/to/product` with `--repo` to link evidence. You can also use **Create new project…** in the project picker to copy a setup prompt for a coding assistant.
+
+## Start or resume a decision with an assistant
+
+Use a second terminal in the Studio checkout. Set `ARCH` to your architecture repository. To try the workflow on the built-in festival demo after launching Studio, use:
+
+```sh
+ARCH="$HOME/Library/Application Support/Architecture Studio/festival-demo"
+```
+
+Copy [the worker configuration](examples/dispatch-workers.json) to a file of your own. Keep the workers you have available, adjust their model names for your plan, and sign in to their CLIs where required. Choose at least two workers if you want to open peer review. In the example, `codex`, `claude`, and `agy` use their signed-in clients, and `ollama` uses an installed model through the local Ollama server. Run the wizard with a new decision ID and your config file.
+
+```sh
+node studio.mjs --repo "$ARCH" workflow my-first-decision /path/to/workers.json
+```
+
+Enter your brief, choose whether the lead can ask clarifying questions, and select a checkpoint and a lead. **Stop after independent proposals** to compare them yourself. Choose a later checkpoint to let the lead collect peer reviews and recommend a design. The lead opens in the same terminal. You can revise the checkpoint in that chat. When the decision appears in Review, find its ID beneath the title and use **Copy ID** to resume it later with the same command. On resume, you can ask the lead to review changes you made in the browser or CLI before it continues.
+
+Use the same worker file when you run a round directly. The worker IDs must match the decision participants. The preloaded festival outage decision has its own sample participants, so use a **new ID** to test your configured workers.
+
+| In Review | At the command line after `node studio.mjs --repo "$ARCH"` |
+| --- | --- |
+| Select a decision and inspect its contents | `design show ID` |
+| Open peer review | `design open-peer-review ID` |
+| Refresh to see proposals or reviews | `design dispatch ID /path/to/workers.json` runs the currently open round |
+| Save trade-offs | `design save-trade-offs ID choices.json` saves a JSON object with a `text` field |
+| Inspect the named draft | Use `workflow ID /path/to/workers.json` to resume with a lead that can prepare it |
+| Use as working copy | `design use-draft ID` |
+
+Dispatch skips responses already saved. Check its per-worker results and retry if a worker fails. Use cloud workers only for decisions whose context you can share with those providers. Approval and publication remain separate from the guided workflow.
 
 ## Approval and publication
 
@@ -26,7 +83,7 @@ Run `node studio.mjs --repo PATH COMMAND` or invoke the executable directly.
 
 The baseDigest is available through the local state endpoint, such as /api/project/state. Save draft proposals in ordinary Git branches. Local snapshots and approvals can exist before a working-tree commit. The domain schema, endpoint contracts, propagation and built-in Clean Architecture profile are defined in src/model.mjs. Constitution rules link to governing objects and use human judgement or a built-in dependency-direction check.
 
-The fictional demo is seeded on first launch under ~/Library/Application Support/Architecture Studio/booking-demo. Override its location with STUDIO_DEMO_DIR. Run npm test for isolated lifecycle checks. Approvals require a macOS session with device-owner authentication and Swift available.
+Studio creates the fictional festival and booking repositories under `~/Library/Application Support/Architecture Studio`. Set `STUDIO_DEMO_DIR` to override the booking demo location. Run `npm test` to verify the application.
 
 ## Exploring the festival model
 
@@ -76,6 +133,12 @@ Festival operations includes an isolated fictional Git product with two revision
 
 ## Compare designs
 
-In Review, select a decision in the sidebar. **Overview**, **Designs**, **Feedback** and **Draft** share the same workspace. Use **New decision** to start a brief, **Save trade-offs** during peer review, or **Archive decision** to move a decision out of the active list. Archived decisions can be restored. The Draft view compares the named proposal against the pinned architecture baseline and evaluates validation and evidence for the selected revision.
+In Review, select a decision in the sidebar. **Overview**, **Designs**, **Feedback** and **Draft** share the same workspace. Use **+ Decision** to start a brief, **Save trade-offs** during peer review, or **Archive decision** to move a decision out of the active list. Archived decisions can be restored. The Draft view compares the named proposal against the pinned architecture baseline and evaluates validation and evidence for the selected revision.
 
 An external lead creates one brief, collects independent submissions, obtains your permission for peer review, records your trade-offs, and submits a synthesis for final feedback. A named draft preserves the working checkout. Adoption, approval and publication remain separate. Use the [authoring skill](.agents/skills/architecture-studio/SKILL.md#compare-designs-with-an-external-lead) for CLI inputs, handoff and isolation. The Studio requires no provider account to inspect decisions. Local decision refs belong to the selected architecture repository and branch.
+
+## Dispatch details
+
+Each worker gets a fresh temporary working directory. Codex uses read-only mode, Claude has tools disabled, and Antigravity runs in sandboxed plan mode. A temporary directory alone does not isolate local file access, so use trusted clients and settings. Studio uses the installed clients and does not ask for provider credentials.
+
+Dispatch reports worker failures with a nonzero exit status and preserves successful responses. It collects work for the current stage. The lead or owner advances the decision. For configuration and handoff details, see the [Architecture Studio skill](.agents/skills/architecture-studio/SKILL.md).

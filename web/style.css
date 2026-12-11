@@ -117,3 +117,18 @@ dialog:has(.object-editor){width:min(720px,94vw)}.object-editor{grid-template-co
 .review-material .diff-heading {margin:10px 0}
 .review-material select {width:min(100%,480px)}
 @media(max-width:700px){.working-approval {display:flex;flex-direction:column;align-items:flex-start;gap:8px}.working-sections{gap:0}}
+.decision-identity {margin-top:8px;gap:7px;flex-wrap:wrap;font-size:12px;color:#465577}
+.decision-identity code {overflow-wrap:anywhere}
+.decision-identity button {padding:3px 7px;font-size:12px}
+.decision-text {min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.decision-text > :is(p,ul,ol,pre,h4) {margin:0 0 8px;white-space:normal}
+.decision-text > ul,.decision-text > ol {padding-inline-start:24px}
+.decision-text li + li {margin-top:4px}
+.decision-text > pre {white-space:pre-wrap}
+.decision-text > :last-child {margin-bottom:0}
+.peer-group {min-width:0}
+.design-grid th:first-child {position:sticky;left:0;background:white;z-index:1}
+.design-grid td button {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:0 6px}
+.peer-review {margin-top:8px;border-top:1px solid var(--line);padding:7px 0}
+.peer-review summary {font-weight:600}
+.peer-review > .decision-text {margin:8px 0 0 12px}
